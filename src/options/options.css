@@ -520,3 +520,40 @@ input[type="text"]::placeholder {
   padding: 4px 10px;
   border-radius: 6px;
 }
+
+.pins-host {
+  padding: 10px 0;
+  border-top: 1px solid #1e1e3a;
+}
+
+.pins-host-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #c4c4e0;
+  margin-bottom: 6px;
+}
+
+.pin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 13px;
+  color: #e4e4ef;
+}
+
+.pin-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pin-remove {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.pins-actions {
+  margin-top: 12px;
+}

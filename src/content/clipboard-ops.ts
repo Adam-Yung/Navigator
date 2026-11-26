@@ -1,76 +1,86 @@
-import { buildComboString } from '../shared/keys';
+import { buildComboString, logicalLetter } from '../shared/keys';
 import type { Settings } from '../shared/types';
+import { getTrackedElement } from './aura-ring';
 import { showToast } from './indicator';
-import { registerKeyHandler } from './key-handler';
+import { deepActiveElement, registerKeyHandler } from './key-handler';
+import { releaseMode, requestMode } from './mode-manager';
 
 const MAX_RING = 20;
 const copyRing: string[] = [];
 let yankMode = false;
 let settings: Settings | null = null;
 let unregisterKey: (() => void) | null = null;
-let focusedElement: HTMLElement | null = null;
 
 export function initClipboardOps(initialSettings: Settings): void {
   settings = initialSettings;
-  unregisterKey = registerKeyHandler(handleKey);
+  unregisterKey = registerKeyHandler(handleKey, { mode: 'yank' });
 }
 
 export function updateClipboardSettings(newSettings: Settings): void {
   settings = newSettings;
 }
 
-export function setClipboardFocusedElement(el: HTMLElement | null): void {
-  focusedElement = el;
+/** Link under focus, else under the aura ring; resolved at yank time so it is never stale. */
+export function focusedLinkHref(): string | null {
+  const active = deepActiveElement();
+  const candidates = [active && active !== document.body ? active : null, getTrackedElement()];
+  for (const el of candidates) {
+    const link = el?.closest<HTMLAnchorElement>('a[href]');
+    if (link?.href) return link.href;
+  }
+  return null;
+}
+
+export function cancelYank(): void {
+  yankMode = false;
+  releaseMode('yank');
 }
 
 export function destroyClipboardOps(): void {
   if (unregisterKey) unregisterKey();
-  yankMode = false;
+  cancelYank();
 }
 
 export function isYankModeActive(): boolean {
   return yankMode;
 }
 
+const MODIFIER_CODES = /^(Alt|Shift|Control|Meta)(Left|Right)$/;
+
+// logicalLetter falls back to the code: Option on macOS rewrites e.key, and the user may still be holding it.
+function handleYankSecondKey(e: KeyboardEvent, current: Settings): boolean {
+  if (MODIFIER_CODES.test(e.code)) return false;
+  cancelYank();
+  const letter = logicalLetter(e, current.usePhysicalKeys);
+  if (letter === 'y') {
+    copyToClipboard(window.location.href, 'URL copied');
+    return true;
+  }
+  if (letter === 't') {
+    copyToClipboard(document.title, 'Title copied');
+    return true;
+  }
+  if (letter !== 'f') return false;
+  const href = focusedLinkHref();
+  if (href) copyToClipboard(href, 'Link copied');
+  else showToast('No link to copy', 1500, 'error');
+  return true;
+}
+
 function handleKey(e: KeyboardEvent): boolean {
   if (!settings) return false;
   const combo = buildComboString(e);
 
-  // Yank mode second key
-  if (yankMode) {
-    yankMode = false;
-    if (e.key === 'y' || e.key === 'Y') {
-      copyToClipboard(window.location.href, 'URL copied');
-      return true;
-    }
-    if (e.key === 't' || e.key === 'T') {
-      copyToClipboard(document.title, 'Title copied');
-      return true;
-    }
-    if (e.key === 'f' || e.key === 'F') {
-      if (focusedElement?.tagName === 'A') {
-        const href = (focusedElement as HTMLAnchorElement).href;
-        if (href) {
-          copyToClipboard(href, 'Link copied');
-          return true;
-        }
-      }
-      showToast('No link to copy', 1500, 'error');
-      return true;
-    }
-    return false;
-  }
+  if (yankMode) return handleYankSecondKey(e, settings);
 
-  // Enter yank mode
   if (combo === settings.keybindings.yankMode) {
-    if (focusedElement?.tagName === 'A') {
-      const href = (focusedElement as HTMLAnchorElement).href;
-      if (href) {
-        copyToClipboard(href, 'Link copied');
-        return true;
-      }
+    const href = focusedLinkHref();
+    if (href) {
+      copyToClipboard(href, 'Link copied');
+      return true;
     }
     yankMode = true;
+    requestMode('yank', cancelYank);
     showToast('Yank: y=URL  t=title  f=link');
     return true;
   }

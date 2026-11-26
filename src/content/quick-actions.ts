@@ -2,7 +2,7 @@ import { buildComboString } from '../shared/keys';
 import type { Settings } from '../shared/types';
 import { escapeHtml } from '../shared/utils';
 import { showToast } from './indicator';
-import { registerKeyHandler } from './key-handler';
+import { registerKeyHandler, toggleExtension } from './key-handler';
 import { releaseMode, requestMode } from './mode-manager';
 import { UI } from './ui-tokens';
 
@@ -28,7 +28,7 @@ let selectedIndex = 0;
 export function initQuickActions(initialSettings: Settings): void {
   settings = initialSettings;
   createDOM();
-  unregisterKey = registerKeyHandler(handleKey);
+  unregisterKey = registerKeyHandler(handleKey, { mode: 'actions' });
 }
 
 export function updateQuickActionsSettings(newSettings: Settings): void {
@@ -87,73 +87,61 @@ function createDOM(): void {
   `;
   shadow.appendChild(panel);
 
-  inputEl = panel.querySelector('.qa-input')!;
-  listEl = panel.querySelector('.qa-list')!;
-  listEl.setAttribute('role', 'listbox');
-  listEl.setAttribute('aria-label', 'Quick actions');
+  inputEl = panel.querySelector('.qa-input');
+  listEl = panel.querySelector('.qa-list');
+  listEl?.setAttribute('role', 'listbox');
+  listEl?.setAttribute('aria-label', 'Quick actions');
   document.documentElement.appendChild(host);
+}
+
+function moveSelection(delta: number): void {
+  const n = Math.max(filteredActions.length, 1);
+  selectedIndex = (selectedIndex + delta + n) % n;
+  renderList();
+  listEl?.querySelector('.qa-item.selected')?.scrollIntoView({ block: 'nearest' });
+}
+
+function handleTypedChar(e: KeyboardEvent): void {
+  if (/^[1-9]$/.test(e.key) && query.length === 0) {
+    const idx = parseInt(e.key, 10) - 1;
+    if (idx < filteredActions.length) {
+      selectedIndex = idx;
+      executeSelected();
+      return;
+    }
+  }
+  query += e.key;
+  filterActions();
+}
+
+function backspace(): void {
+  if (query.length === 0) return;
+  query = query.slice(0, -1);
+  filterActions();
+}
+
+function handleActiveKey(e: KeyboardEvent): boolean {
+  if (e.key === 'Escape') {
+    deactivateQuickActions();
+  } else if (e.key === 'Enter') {
+    executeSelected();
+  } else if (e.key === 'ArrowDown' || (e.key === 'j' && e.ctrlKey)) {
+    moveSelection(1);
+  } else if (e.key === 'ArrowUp' || (e.key === 'k' && e.ctrlKey)) {
+    moveSelection(-1);
+  } else if (e.key === 'Backspace') {
+    backspace();
+  } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    handleTypedChar(e);
+  }
+  return true;
 }
 
 function handleKey(e: KeyboardEvent): boolean {
   if (!settings) return false;
-
-  if (!active) {
-    const combo = buildComboString(e);
-    if (combo === settings.keybindings.quickActions) {
-      activate();
-      return true;
-    }
-    return false;
-  }
-
-  if (e.key === 'Escape') {
-    deactivateQuickActions();
-    return true;
-  }
-
-  if (e.key === 'Enter') {
-    executeSelected();
-    return true;
-  }
-
-  if (e.key === 'ArrowDown' || (e.key === 'j' && e.ctrlKey)) {
-    selectedIndex = (selectedIndex + 1) % Math.max(filteredActions.length, 1);
-    renderList();
-    const selectedItem = listEl?.querySelector('.qa-item.selected');
-    if (selectedItem) selectedItem.scrollIntoView({ block: 'nearest' });
-    return true;
-  }
-
-  if (e.key === 'ArrowUp' || (e.key === 'k' && e.ctrlKey)) {
-    selectedIndex = (selectedIndex - 1 + Math.max(filteredActions.length, 1)) % Math.max(filteredActions.length, 1);
-    renderList();
-    const selectedItem = listEl?.querySelector('.qa-item.selected');
-    if (selectedItem) selectedItem.scrollIntoView({ block: 'nearest' });
-    return true;
-  }
-
-  if (e.key === 'Backspace') {
-    if (query.length > 0) {
-      query = query.slice(0, -1);
-      filterActions();
-    }
-    return true;
-  }
-
-  if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
-    if (/^[1-9]$/.test(e.key) && query.length === 0) {
-      const idx = parseInt(e.key, 10) - 1;
-      if (idx < filteredActions.length) {
-        selectedIndex = idx;
-        executeSelected();
-        return true;
-      }
-    }
-    query += e.key;
-    filterActions();
-    return true;
-  }
-
+  if (active) return handleActiveKey(e);
+  if (buildComboString(e) !== settings.keybindings.quickActions) return false;
+  activate();
   return true;
 }
 
@@ -280,7 +268,7 @@ function getActions(): Action[] {
       label: 'Toggle Extension',
       description: 'Enable/disable Navigator',
       execute: () => {
-        document.dispatchEvent(new CustomEvent('navigator-toggle'));
+        toggleExtension();
       },
     },
     {
@@ -310,7 +298,11 @@ function getActions(): Action[] {
       id: 'scroll-bottom',
       label: 'Scroll to Bottom',
       description: 'Jump to page bottom',
-      execute: () => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }),
+      execute: () =>
+        window.scrollTo({
+          top: (document.scrollingElement || document.documentElement).scrollHeight,
+          behavior: 'smooth',
+        }),
     },
     {
       id: 'reload',

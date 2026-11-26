@@ -181,10 +181,6 @@
     <section class="card">
       <h2>Behavior</h2>
       <div class="field">
-        <label for="auto-scroll">Auto-scroll to off-screen elements</label>
-        <input type="checkbox" id="auto-scroll" checked>
-      </div>
-      <div class="field">
         <label for="show-alt-helper">Show Alt-hold helper bar</label>
         <input type="checkbox" id="show-alt-helper" checked>
       </div>
@@ -228,6 +224,16 @@
         <label for="hint-chars">Hint Characters</label>
         <input type="text" id="hint-chars" class="hint-chars-input" placeholder="a s d f g h j k l q w e r t y u i o p z x c v b n m" spellcheck="false">
         <p class="field-desc">Characters used for picker hint labels, in priority order. Min 6 unique characters.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Quick-pick pins</h2>
+      <p class="field-desc">Hold Alt to see numbers. Alt+Shift+number pins the focused element to that number on the current site.</p>
+      <div id="pins-list"></div>
+      <p class="field-desc" id="pins-empty" hidden>No pins yet.</p>
+      <div class="pins-actions">
+        <button class="btn btn-danger" id="btn-clear-pins">Clear all pins</button>
       </div>
     </section>
 

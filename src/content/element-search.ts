@@ -2,12 +2,13 @@ import { buildComboString } from '../shared/keys';
 import type { IndexedElement, Settings } from '../shared/types';
 import { transitionTo } from './aura-ring';
 import { jumpCaretToElement } from './caret-mode';
+import { queryDeepAll, scanVisibleElements } from './element-scan';
 import { pushFocus } from './focus-history';
 import { revealElement } from './hover-manager';
 import { registerKeyHandler } from './key-handler';
 import { releaseMode, requestMode } from './mode-manager';
-import { queryDeepAll, scanVisibleElements } from './mutation-observer';
 import { UI } from './ui-tokens';
+import { viewportSize } from './viewport';
 
 let host: HTMLElement | null = null;
 let shadow: ShadowRoot | null = null;
@@ -28,7 +29,7 @@ let useRegex = false;
 export function initElementSearch(initialSettings: Settings): void {
   settings = initialSettings;
   createDOM();
-  unregisterKey = registerKeyHandler(handleKey);
+  unregisterKey = registerKeyHandler(handleKey, { mode: 'search' });
 }
 
 export function updateElementSearchSettings(newSettings: Settings): void {
@@ -41,6 +42,7 @@ export function deactivateElementSearch(): void {
   selectCallback = null;
   releaseMode('search');
   removeAllHighlights();
+  teardownHighlightApi();
   if (query.length > 0) lastQuery = query;
   query = '';
   matches = [];
@@ -106,81 +108,76 @@ function createDOM(): void {
 
 function handleKey(e: KeyboardEvent): boolean {
   if (!settings) return false;
+  if (active) return handleActiveKey(e);
+  if (buildComboString(e) !== settings.keybindings.search) return false;
+  activate();
+  return true;
+}
 
-  if (!active) {
-    const combo = buildComboString(e);
-    if (combo === settings.keybindings.search) {
-      activate();
-      return true;
-    }
-    return false;
+function confirmSelection(): void {
+  if (matches.length === 0) return;
+  const target = matches[selectedIndex];
+  const cb = selectCallback;
+  deactivateElementSearch();
+  if (cb) {
+    cb(target.el);
+    return;
   }
+  pushFocus(target.el);
+  activateSearchTarget(target.el);
+}
 
+function stepSelection(delta: 1 | -1): void {
+  if (matches.length === 0) return;
+  selectedIndex = (selectedIndex + delta + matches.length) % matches.length;
+  highlightCurrent();
+}
+
+function handleActiveKey(e: KeyboardEvent): boolean {
   if (e.key === 'Escape') {
     deactivateElementSearch();
     return true;
   }
-
   if (e.key === 'Enter') {
-    if (matches.length > 0) {
-      const target = matches[selectedIndex];
-      const cb = selectCallback;
-      deactivateElementSearch();
-      if (cb) {
-        cb(target.el);
-      } else {
-        pushFocus(target.el);
-        activateSearchTarget(target.el);
-      }
-    }
+    confirmSelection();
     return true;
   }
+  if (handleAltKey(e)) return true;
+  handleNavOrTyping(e);
+  return true;
+}
 
-  if (e.altKey && e.code === 'KeyV' && matches.length > 0) {
+function handleNavOrTyping(e: KeyboardEvent): void {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || (e.key === 'Tab' && !e.shiftKey)) {
+    stepSelection(1);
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey)) {
+    stepSelection(-1);
+  } else if (e.key === 'Backspace') {
+    if (query.length > 0) {
+      query = query.slice(0, -1);
+      search();
+    }
+  } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    query += e.key;
+    search();
+  }
+}
+
+function handleAltKey(e: KeyboardEvent): boolean {
+  if (!e.altKey) return false;
+  if (e.code === 'KeyV' && matches.length > 0) {
     const target = matches[selectedIndex].el;
     deactivateElementSearch();
     jumpCaretToElement(target);
     return true;
   }
-
-  if (e.altKey && e.code === 'KeyR') {
+  if (e.code === 'KeyR') {
     useRegex = !useRegex;
     updateRegexIndicator();
     search();
     return true;
   }
-
-  if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || (e.key === 'Tab' && !e.shiftKey)) {
-    if (matches.length > 0) {
-      selectedIndex = (selectedIndex + 1) % matches.length;
-      highlightCurrent();
-    }
-    return true;
-  }
-
-  if (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey)) {
-    if (matches.length > 0) {
-      selectedIndex = (selectedIndex - 1 + matches.length) % matches.length;
-      highlightCurrent();
-    }
-    return true;
-  }
-
-  if (e.key === 'Backspace') {
-    if (query.length > 0) {
-      query = query.slice(0, -1);
-      search();
-    }
-    return true;
-  }
-
-  if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
-    query += e.key;
-    search();
-    return true;
-  }
-
-  return true;
+  return false;
 }
 
 function activate(): void {
@@ -233,6 +230,55 @@ function parseScope(raw: string): { scope: ScopeFilter | null; text: string } {
   return { scope: null, text: raw };
 }
 
+function collectCandidates(scope: ScopeFilter | null): IndexedElement[] {
+  const filtered = scanVisibleElements();
+  if (scope) return filtered.filter((el) => scope.selector(el.el));
+
+  const textSelector = 'p, h1, h2, h3, h4, h5, h6, li, td, th, label, span';
+  const existingSet = new Set(filtered.map((e) => e.el));
+  for (const el of queryDeepAll(textSelector, 200)) {
+    if (existingSet.has(el) || !el.textContent?.trim()) continue;
+    const rect = el.getBoundingClientRect();
+    filtered.push({ el, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2, rect });
+  }
+  return filtered;
+}
+
+// Reads each element's text once: innerText forces layout, and the old sort re-read it on every comparison.
+export function matchAndRank(
+  candidates: IndexedElement[],
+  text: string,
+  re: RegExp | null,
+  readText: (el: HTMLElement) => string = getVisibleText,
+): IndexedElement[] {
+  const q = text.toLowerCase();
+  const rows: Array<{ entry: IndexedElement; lower: string }> = [];
+  for (const entry of candidates) {
+    const raw = readText(entry.el);
+    if (raw.length === 0) continue;
+    const lower = raw.toLowerCase();
+    const hit = text.length === 0 || (re ? re.test(raw) : lower.includes(q));
+    if (hit) rows.push({ entry, lower });
+  }
+  if (!re && text.length > 0) {
+    rows.sort((a, b) => {
+      const startsA = a.lower.startsWith(q);
+      const startsB = b.lower.startsWith(q);
+      if (startsA !== startsB) return startsA ? -1 : 1;
+      return a.lower.length - b.lower.length;
+    });
+  }
+  return rows.map((r) => r.entry);
+}
+
+function compileRegex(text: string): RegExp | null {
+  try {
+    return new RegExp(text, 'i');
+  } catch {
+    return null;
+  }
+}
+
 function search(): void {
   updateInput();
   removeAllHighlights();
@@ -247,72 +293,28 @@ function search(): void {
   const { scope, text } = parseScope(query);
   updateScopeIndicator(scope);
 
-  const elements = scanVisibleElements();
-  let filtered = elements;
-
-  if (scope) {
-    filtered = filtered.filter((el) => scope.selector(el.el));
-  } else {
-    const textSelector = 'p, h1, h2, h3, h4, h5, h6, li, td, th, label, span';
-    const deepTextEls = queryDeepAll(textSelector, 200);
-    const existingSet = new Set(filtered.map((e) => e.el));
-    for (const el of deepTextEls) {
-      if (existingSet.has(el)) continue;
-      if (!el.textContent?.trim()) continue;
-      const rect = el.getBoundingClientRect();
-      filtered.push({ el, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2, rect });
-    }
+  const re = useRegex && text.length > 0 ? compileRegex(text) : null;
+  if (useRegex && text.length > 0 && !re) {
+    matches = [];
+    selectedIndex = 0;
+    updateCount();
+    return;
   }
 
-  if (text.length === 0) {
-    matches = filtered;
-  } else if (useRegex) {
-    let re: RegExp;
-    try {
-      re = new RegExp(text, 'i');
-    } catch {
-      matches = [];
-      selectedIndex = 0;
-      updateCount();
-      return;
-    }
-    matches = filtered.filter((el) => re.test(getVisibleText(el.el)));
-  } else {
-    const q = text.toLowerCase();
-    matches = filtered.filter((el) => {
-      const vis = getVisibleText(el.el).toLowerCase();
-      return vis.includes(q);
-    });
-    matches.sort((a, b) => {
-      const visA = getVisibleText(a.el).toLowerCase();
-      const visB = getVisibleText(b.el).toLowerCase();
-      const idxA = visA.indexOf(q);
-      const idxB = visB.indexOf(q);
-      if (idxA === 0 && idxB !== 0) return -1;
-      if (idxB === 0 && idxA !== 0) return 1;
-      return visA.length - visB.length;
-    });
-  }
-
-  matches = matches.filter((m) => getVisibleText(m.el).length > 0);
-
+  matches = matchAndRank(collectCandidates(scope), text, re);
   selectedIndex = 0;
   updateCount();
   highlightAllMatches();
   highlightCurrent();
 }
 
-function getVisibleText(el: HTMLElement): string {
+export function getVisibleText(el: HTMLElement): string {
   if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
     const val = (el as HTMLInputElement).value?.trim();
     if (val) return val;
-    const placeholder = (el as HTMLInputElement).placeholder;
-    if (placeholder) return placeholder;
-    return '';
+    return (el as HTMLInputElement).placeholder || '';
   }
-  const text = el.innerText?.trim();
-  if (text) return text;
-  return '';
+  return el.innerText?.trim() || '';
 }
 
 // === Highlighting ===
@@ -343,7 +345,7 @@ function highlightCurrent(): void {
   if (matches.length > 0 && matches[selectedIndex]) {
     const target = matches[selectedIndex];
     const rect = target.el.getBoundingClientRect();
-    const vh = document.documentElement.clientHeight;
+    const { vh } = viewportSize();
     if (rect.bottom < 0 || rect.top > vh) {
       target.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
@@ -366,44 +368,106 @@ function removeAllHighlights(): void {
   }
 }
 
-function highlightMatchInElement(el: HTMLElement, q: string, isActive: boolean): (() => void) | null {
-  if (!q || q.length < 2) return null;
-
+function findMatchRange(el: HTMLElement, q: string): Range | null {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   const lowerQuery = q.toLowerCase();
-  let node = walker.nextNode() as Text | null;
-
-  while (node) {
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
     const idx = node.textContent?.toLowerCase().indexOf(lowerQuery) ?? -1;
-    if (idx === -1) {
-      node = walker.nextNode() as Text | null;
-      continue;
-    }
-
+    if (idx === -1) continue;
     const range = document.createRange();
     range.setStart(node, idx);
     range.setEnd(node, idx + q.length);
-
-    const mark = document.createElement('mark');
-    mark.setAttribute('data-navigator-search', isActive ? 'active' : 'dim');
-    mark.style.cssText = isActive
-      ? 'background: rgba(100, 80, 255, 0.4); color: inherit; border-radius: 2px; padding: 0 1px; outline: 1px solid rgba(100, 80, 255, 0.6);'
-      : 'background: rgba(100, 80, 255, 0.15); color: inherit; border-radius: 2px; padding: 0 1px;';
-    try {
-      range.surroundContents(mark);
-    } catch {
-      return null;
-    }
-
-    return () => {
-      const parent = mark.parentNode;
-      if (parent) {
-        parent.replaceChild(document.createTextNode(mark.textContent || ''), mark);
-        parent.normalize();
-      }
-    };
+    return range;
   }
   return null;
+}
+
+// The CSS Custom Highlight API paints ranges without touching the DOM. The <mark> fallback splits and
+// re-normalizes text nodes that frameworks (React/Vue) hold references to, which can corrupt their updates.
+interface HighlightRegistry {
+  set(name: string, highlight: unknown): void;
+  delete(name: string): boolean;
+}
+interface HighlightLike {
+  add(range: Range): void;
+  delete(range: Range): boolean;
+}
+
+const HIGHLIGHT_NAME = 'navigator-search';
+const HIGHLIGHT_ACTIVE_NAME = 'navigator-search-active';
+const HIGHLIGHT_STYLE_ID = 'navigator-search-highlight-style';
+const highlightSets = new Map<string, HighlightLike>();
+
+function getHighlightRegistry(): HighlightRegistry | null {
+  const g = globalThis as unknown as { CSS?: { highlights?: HighlightRegistry }; Highlight?: unknown };
+  if (!g.CSS?.highlights || typeof g.Highlight !== 'function') return null;
+  return g.CSS.highlights;
+}
+
+// ::highlight() only matches in the document's own stylesheets, so the shadow-root style cannot carry it.
+function ensureHighlightStyle(): void {
+  if (document.getElementById(HIGHLIGHT_STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = HIGHLIGHT_STYLE_ID;
+  style.textContent = `
+    ::highlight(${HIGHLIGHT_NAME}) { background-color: rgba(100, 80, 255, 0.15); color: inherit; }
+    ::highlight(${HIGHLIGHT_ACTIVE_NAME}) { background-color: rgba(100, 80, 255, 0.4); color: inherit; }
+  `;
+  (document.head ?? document.documentElement).appendChild(style);
+}
+
+function getHighlightSet(registry: HighlightRegistry, name: string): HighlightLike {
+  let set = highlightSets.get(name);
+  if (!set) {
+    const Ctor = (globalThis as unknown as { Highlight: new () => HighlightLike }).Highlight;
+    set = new Ctor();
+    highlightSets.set(name, set);
+    registry.set(name, set);
+  }
+  return set;
+}
+
+function teardownHighlightApi(): void {
+  document.getElementById(HIGHLIGHT_STYLE_ID)?.remove();
+  const registry = getHighlightRegistry();
+  for (const name of highlightSets.keys()) registry?.delete(name);
+  highlightSets.clear();
+}
+
+function paintWithHighlightApi(registry: HighlightRegistry, range: Range, isActive: boolean): () => void {
+  ensureHighlightStyle();
+  const set = getHighlightSet(registry, isActive ? HIGHLIGHT_ACTIVE_NAME : HIGHLIGHT_NAME);
+  set.add(range);
+  return () => {
+    set.delete(range);
+  };
+}
+
+function paintWithMark(range: Range, isActive: boolean): (() => void) | null {
+  const mark = document.createElement('mark');
+  mark.setAttribute('data-navigator-search', isActive ? 'active' : 'dim');
+  mark.style.cssText = isActive
+    ? 'background: rgba(100, 80, 255, 0.4); color: inherit; border-radius: 2px; padding: 0 1px; outline: 1px solid rgba(100, 80, 255, 0.6);'
+    : 'background: rgba(100, 80, 255, 0.15); color: inherit; border-radius: 2px; padding: 0 1px;';
+  try {
+    range.surroundContents(mark);
+  } catch {
+    return null;
+  }
+  return () => {
+    const parent = mark.parentNode;
+    if (!parent) return;
+    parent.replaceChild(document.createTextNode(mark.textContent || ''), mark);
+    parent.normalize();
+  };
+}
+
+export function highlightMatchInElement(el: HTMLElement, q: string, isActive: boolean): (() => void) | null {
+  if (!q || q.length < 2) return null;
+  const range = findMatchRange(el, q);
+  if (!range) return null;
+  const registry = getHighlightRegistry();
+  return registry ? paintWithHighlightApi(registry, range, isActive) : paintWithMark(range, isActive);
 }
 
 // === Target Activation ===

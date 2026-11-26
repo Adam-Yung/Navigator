@@ -87,30 +87,29 @@ function onMouseMove(e: MouseEvent): void {
 
 // --- Key handlers ---
 
+function matchScrollCombo(
+  combo: string,
+  kb: Settings['keybindings'],
+): { direction: ScrollDirection; fast: boolean } | null {
+  const table: [string, ScrollDirection, boolean][] = [
+    [kb.scrollDown, 'down', false],
+    [kb.scrollUp, 'up', false],
+    [kb.scrollLeft, 'left', false],
+    [kb.scrollRight, 'right', false],
+    [kb.scrollFastDown, 'down', true],
+    [kb.scrollFastUp, 'up', true],
+  ];
+  const hit = table.find(([c]) => c === combo);
+  return hit ? { direction: hit[1], fast: hit[2] } : null;
+}
+
 function handleScrollKeydown(e: KeyboardEvent): boolean {
   if (!settings) return false;
   const combo = buildComboString(e);
 
-  let direction: ScrollDirection | null = null;
-  let fast = false;
-
-  if (combo === settings.keybindings.scrollDown) {
-    direction = 'down';
-  } else if (combo === settings.keybindings.scrollUp) {
-    direction = 'up';
-  } else if (combo === settings.keybindings.scrollLeft) {
-    direction = 'left';
-  } else if (combo === settings.keybindings.scrollRight) {
-    direction = 'right';
-  } else if (combo === settings.keybindings.scrollFastDown) {
-    direction = 'down';
-    fast = true;
-  } else if (combo === settings.keybindings.scrollFastUp) {
-    direction = 'up';
-    fast = true;
-  }
-
-  if (!direction) return false;
+  const match = matchScrollCombo(combo, settings.keybindings);
+  if (!match) return false;
+  const { direction, fast } = match;
 
   ensureMouseListener();
 
@@ -200,22 +199,17 @@ function scrollTick(): void {
   const v = state.velocity;
   const target = resolveScrollTarget(direction);
 
-  switch (direction) {
-    case 'down':
-      target.scrollBy(0, v);
-      break;
-    case 'up':
-      target.scrollBy(0, -v);
-      break;
-    case 'right':
-      target.scrollBy(v, 0);
-      break;
-    case 'left':
-      target.scrollBy(-v, 0);
-      break;
-  }
+  target.scrollBy(scrollOptions(direction, v));
 
   rafId = requestAnimationFrame(scrollTick);
+}
+
+// The engine animates per frame itself; without 'instant' a page's `scroll-behavior: smooth` turns every
+// frame into its own eased scroll and the motion stutters.
+export function scrollOptions(direction: ScrollDirection, v: number): ScrollToOptions {
+  const dx = direction === 'right' ? v : direction === 'left' ? -v : 0;
+  const dy = direction === 'down' ? v : direction === 'up' ? -v : 0;
+  return { left: dx, top: dy, behavior: 'instant' };
 }
 
 // --- 3-tier scroll target resolution ---

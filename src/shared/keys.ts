@@ -26,26 +26,23 @@ const CODE_TO_DISPLAY: Record<string, string> = {
   Tab: 'Tab',
 };
 
+function codeToKeyName(part: string): string {
+  if (part.startsWith('Key')) return part.slice(3);
+  if (part.startsWith('Digit')) return part.slice(5);
+  return CODE_TO_DISPLAY[part] || part;
+}
+
 export function comboToDisplayKey(combo: string): string {
-  const parts = combo.split('+');
   const modifiers: string[] = [];
   let key = '';
 
-  for (const part of parts) {
+  for (const part of combo.split('+')) {
     if (part === 'Alt') continue;
     if (part === 'Ctrl' || part === 'Meta' || part === 'Shift') {
       modifiers.push(part === 'Meta' ? 'Cmd' : part);
       continue;
     }
-    if (part.startsWith('Key')) {
-      key = part.slice(3);
-    } else if (part.startsWith('Digit')) {
-      key = part.slice(5);
-    } else if (CODE_TO_DISPLAY[part]) {
-      key = CODE_TO_DISPLAY[part];
-    } else {
-      key = part;
-    }
+    key = codeToKeyName(part);
   }
 
   if (modifiers.length > 0) {
@@ -64,4 +61,15 @@ export function comboToFullDisplay(combo: string): string {
       return CODE_TO_DISPLAY[part] || part;
     })
     .join('+');
+}
+
+/**
+ * Letter a key press stands for. By default the typed letter (e.key) so AZERTY/Dvorak users get the letter they
+ * see; the physical position (e.code) when usePhysicalKeys is on, or when e.key is not an ASCII letter (macOS
+ * Option rewrites it).
+ */
+export function logicalLetter(e: Pick<KeyboardEvent, 'key' | 'code'>, usePhysicalKeys: boolean): string | null {
+  if (!usePhysicalKeys && /^[a-zA-Z]$/.test(e.key ?? '')) return e.key.toLowerCase();
+  const m = /^Key([A-Z])$/.exec(e.code);
+  return m ? m[1].toLowerCase() : null;
 }

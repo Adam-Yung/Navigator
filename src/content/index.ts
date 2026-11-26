@@ -3,33 +3,32 @@ import { comboToFullDisplay } from '../shared/keys';
 import { getSettings, onSettingsChanged } from '../shared/storage';
 import type { Settings } from '../shared/types';
 import { initAltHoldHelper, updateAltHoldSettings } from './alt-hold-helper';
-import { hide as hideAura, initAuraRing, updateAuraSettings } from './aura-ring';
-import { deactivateCaretMode, initCaretMode, updateCaretModeSettings } from './caret-mode';
-import { deactivateCheatsheet, initCheatsheet, updateCheatsheetSettings } from './cheatsheet';
+import { initAuraRing, updateAuraSettings } from './aura-ring';
+import { initCaretMode, updateCaretModeSettings } from './caret-mode';
+import { initCheatsheet, updateCheatsheetSettings } from './cheatsheet';
 import { initClipboardOps, updateClipboardSettings } from './clipboard-ops';
 import { initContextualLabel } from './contextual-label';
-import { deactivateElementSearch, initElementSearch, updateElementSearchSettings } from './element-search';
+import { initElementSearch, updateElementSearchSettings } from './element-search';
+import { escapeAll } from './escape';
 import { initFocusHistory, updateFocusHistorySettings } from './focus-history';
+import { initHintMode, initPickerKeybinding, repeatLastAction, updatePickerSettings } from './hint-mode';
+import { initIndicator } from './indicator';
 import {
-  deactivateHintMode,
-  initHintMode,
-  initPickerKeybinding,
-  repeatLastAction,
-  updatePickerSettings,
-} from './hint-mode';
-import { cleanup as cleanupHover } from './hover-manager';
-import { hideIndicator, initIndicator } from './indicator';
-import { initKeyHandler, registerKeyHandler, setExtensionEnabled, updateKeyHandlerSettings } from './key-handler';
-import { deactivateMarks, initMarks, updateMarksSettings } from './marks';
-import { deactivateQuickActions, initQuickActions, updateQuickActionsSettings } from './quick-actions';
+  initKeyHandler,
+  onExtensionToggled,
+  registerKeyHandler,
+  setExtensionEnabled,
+  toggleExtension,
+  updateKeyHandlerSettings,
+} from './key-handler';
+import { initMarks, updateMarksSettings } from './marks';
+import { initQuickActions, updateQuickActionsSettings } from './quick-actions';
 import { initScrollEngine, updateScrollSettings } from './scroll-engine';
 import { initSectionNav, updateSectionNavSettings } from './section-nav';
-import { deactivateTabPicker, initTabPicker, updateTabPickerSettings } from './tab-picker';
+import { initTabPicker, updateTabPickerSettings } from './tab-picker';
 import { initUrlNav, updateUrlNavSettings } from './url-nav';
 
 let settings: Settings;
-let extensionEnabled = true;
-
 function showToggleFeedback(enabled: boolean): void {
   const existing = document.getElementById('navigator-toggle-feedback');
   if (existing) existing.remove();
@@ -89,7 +88,6 @@ async function init(): Promise<void> {
   settings = await getSettings();
 
   if (isSiteDisabled(settings.disabledSites)) {
-    extensionEnabled = false;
     setExtensionEnabled(false);
   }
 
@@ -134,32 +132,23 @@ async function init(): Promise<void> {
 
   registerKeyHandler((e) => {
     if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
-      escapeAll();
-      return true;
+      // Only swallow Escape when we closed something; otherwise sites need it for their modals.
+      return escapeAll();
     }
-    if (e.altKey && e.key === '.' && !e.ctrlKey && !e.metaKey) {
+    if (e.altKey && e.code === 'Period' && !e.ctrlKey && !e.metaKey) {
       repeatLastAction();
       return true;
     }
     return false;
   });
 
+  onExtensionToggled((enabled) => {
+    if (!enabled) escapeAll();
+    showToggleFeedback(enabled);
+  });
   listenForBackgroundMessages();
 
   setTimeout(showWelcomeTooltip, 1000);
-}
-
-export function escapeAll(): void {
-  deactivateHintMode();
-  deactivateTabPicker();
-  deactivateElementSearch();
-  deactivateCheatsheet();
-  deactivateCaretMode();
-  deactivateMarks();
-  deactivateQuickActions();
-  cleanupHover();
-  hideAura();
-  hideIndicator();
 }
 
 function isSiteDisabled(patterns: string[]): boolean {
@@ -184,18 +173,7 @@ function listenForBackgroundMessages(): void {
       sendResponse({ alive: true });
       return true;
     }
-    if (message.type === 'toggle-extension') {
-      if (extensionEnabled) {
-        extensionEnabled = false;
-        setExtensionEnabled(false);
-        escapeAll();
-        showToggleFeedback(false);
-      } else {
-        extensionEnabled = true;
-        setExtensionEnabled(true);
-        showToggleFeedback(true);
-      }
-    }
+    if (message.type === 'toggle-extension') toggleExtension();
   });
 }
 
@@ -206,6 +184,8 @@ async function showWelcomeTooltip(): Promise<void> {
   try {
     const result = await api.storage.local.get('showWelcome');
     if (!result.showWelcome) return;
+    // Cleared on first show so it does not reappear on every page load.
+    await api.storage.local.set({ showWelcome: false });
   } catch {
     return;
   }
@@ -266,9 +246,6 @@ async function showWelcomeTooltip(): Promise<void> {
       tip.remove();
       styleEl.remove();
     }, 200);
-    try {
-      api.storage.local.set({ showWelcome: false });
-    } catch {}
   };
 
   tip.querySelector('#navigator-welcome-dismiss')?.addEventListener('click', dismiss);

@@ -47,3 +47,21 @@ describe('buildComboString', () => {
     expect(buildComboString(makeKeyEvent({ code: 'Escape' }))).toBe('Escape');
   });
 });
+
+import { logicalLetter } from '../src/shared/keys';
+
+describe('logicalLetter', () => {
+  it('uses the typed letter on AZERTY', () => {
+    expect(logicalLetter({ code: 'KeyQ', key: 'a' }, false)).toBe('a');
+    expect(logicalLetter({ code: 'KeyQ', key: 'A' }, false)).toBe('a');
+  });
+  it('falls back to the code when macOS Option rewrites the key', () => {
+    expect(logicalLetter({ code: 'KeyH', key: '˙' }, false)).toBe('h');
+  });
+  it('uses the code when physical keys are on', () => {
+    expect(logicalLetter({ code: 'KeyQ', key: 'a' }, true)).toBe('q');
+  });
+  it('is null for non-letters', () => {
+    expect(logicalLetter({ code: 'Digit1', key: '1' }, false)).toBeNull();
+  });
+});

@@ -116,6 +116,9 @@ export function transitionTo(target: IndexedElement): void {
       ring.style.willChange = 'auto';
       ring.classList.remove('transitioning');
     }
+    // Scroll events that fired mid-transition were ignored; resync once so a smooth scroll that
+    // finished meanwhile does not leave the ring offset.
+    onScrollTrack();
   }, animDuration);
 }
 

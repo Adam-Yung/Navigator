@@ -1,4 +1,4 @@
-type Mode = 'idle' | 'picker' | 'tabs' | 'search' | 'actions' | 'caret';
+export type Mode = 'idle' | 'picker' | 'tabs' | 'search' | 'actions' | 'caret' | 'marks' | 'yank';
 
 let activeMode: Mode = 'idle';
 const deactivators: Record<Mode, (() => void) | null> = {
@@ -8,6 +8,8 @@ const deactivators: Record<Mode, (() => void) | null> = {
   search: null,
   actions: null,
   caret: null,
+  marks: null,
+  yank: null,
 };
 
 export function requestMode(mode: Mode, deactivateFn: () => void): boolean {

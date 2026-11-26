@@ -33,7 +33,7 @@ let typedFilter = '';
 export function initTabPicker(initialSettings: Settings): void {
   settings = initialSettings;
   createDOM();
-  unregisterKey = registerKeyHandler(handleKeydown);
+  unregisterKey = registerKeyHandler(handleKeydown, { mode: 'tabs' });
 }
 
 export function updateTabPickerSettings(newSettings: Settings): void {
@@ -82,105 +82,110 @@ function createDOM(): void {
       <span class="tab-input-text"></span>
     </div>
     <div class="tab-list" role="listbox"></div>
-    <div class="tab-footer">Enter to switch \u2022 d to close tab \u2022 Esc to cancel</div>
+    <div class="tab-footer">Enter to switch \u2022 Ctrl+D to close tab \u2022 Esc to cancel</div>
   `;
   shadow.appendChild(panel);
 
-  inputEl = panel.querySelector('.tab-input-text')!;
-  listEl = panel.querySelector('.tab-list')!;
+  inputEl = panel.querySelector('.tab-input-text');
+  listEl = panel.querySelector('.tab-list');
 
   document.documentElement.appendChild(host);
+}
+
+// Closing needs a non-typing chord: plain letters feed the filter, and Backspace edits it.
+export function isCloseTabKey(
+  e: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey'>,
+  filter: string,
+): boolean {
+  if (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && e.code === 'KeyD') return true;
+  return e.key === 'Delete' && filter === '' && !e.ctrlKey && !e.altKey && !e.metaKey;
 }
 
 function handleKeydown(e: KeyboardEvent): boolean {
   if (!settings) return false;
 
-  if (!active) {
-    const combo = buildComboString(e);
-    if (combo === settings.keybindings.tabPicker) {
-      openPicker();
-      return true;
-    }
-    return false;
-  }
+  if (!active) return maybeOpen(e, settings);
+  return handleActiveKey(e);
+}
 
+function maybeOpen(e: KeyboardEvent, s: Settings): boolean {
+  if (buildComboString(e) !== s.keybindings.tabPicker) return false;
+  openPicker();
+  return true;
+}
+
+function handleActiveKey(e: KeyboardEvent): boolean {
   if (e.key === 'Escape') {
     closePicker();
     return true;
   }
-
   if (e.key === 'Enter') {
-    if (filteredTabs.length > 0) {
-      const tab = filteredTabs[selectedIndex];
-      closePicker();
-      if (e.shiftKey) {
-        openInNewWindow(tab.id);
-      } else {
-        switchToTab(tab.id);
-      }
-    }
+    activateSelected(e.shiftKey);
     return true;
   }
-
   if (e.key === 'ArrowDown' || (e.key === 'j' && e.ctrlKey)) {
-    selectedIndex = Math.min(selectedIndex + 1, filteredTabs.length - 1);
-    renderList();
-    const selectedDown = listEl?.querySelector('.tab-item.selected');
-    if (selectedDown) selectedDown.scrollIntoView({ block: 'nearest' });
+    moveSelection(1);
     return true;
   }
-
   if (e.key === 'ArrowUp' || (e.key === 'k' && e.ctrlKey)) {
-    selectedIndex = Math.max(selectedIndex - 1, 0);
-    renderList();
-    const selectedUp = listEl?.querySelector('.tab-item.selected');
-    if (selectedUp) selectedUp.scrollIntoView({ block: 'nearest' });
+    moveSelection(-1);
     return true;
   }
-
-  if (e.key === 'd' || ((e.key === 'Delete' || e.key === 'Backspace') && typedFilter === '')) {
-    if (filteredTabs.length > 0) {
-      const tab = filteredTabs[selectedIndex];
-      if (tab && !tab.active) {
-        const api = getAPI();
-        api?.runtime?.sendMessage?.({ type: 'close-tab', tabId: tab.id });
-        allTabs = allTabs.filter((t) => t.id !== tab.id);
-        filteredTabs = filteredTabs.filter((t) => t.id !== tab.id);
-        if (selectedIndex >= filteredTabs.length) selectedIndex = Math.max(0, filteredTabs.length - 1);
-        renderList();
-        showClosedIndicator();
-      }
-    }
+  if (isCloseTabKey(e, typedFilter)) {
+    closeSelectedTab();
     return true;
   }
+  handleTypingKey(e);
+  return true;
+}
 
+function handleTypingKey(e: KeyboardEvent): void {
   if (e.key === 'Backspace') {
-    if (typedFilter.length > 0) {
-      typedFilter = typedFilter.slice(0, -1);
-      applyFilter();
-    }
-    return true;
+    if (typedFilter.length === 0) return;
+    typedFilter = typedFilter.slice(0, -1);
+    applyFilter();
+    return;
   }
 
-  // Number shortcuts 1-9, 0 (only when no filter text typed)
-  if (!e.altKey && !e.ctrlKey && !e.metaKey && /^[0-9]$/.test(e.key) && typedFilter === '') {
+  const plain = !e.altKey && !e.ctrlKey && !e.metaKey;
+  if (plain && /^[0-9]$/.test(e.key) && typedFilter === '') {
     const num = e.key === '0' ? 10 : parseInt(e.key, 10);
-    const idx = num - 1;
-    if (idx < filteredTabs.length) {
-      const tab = filteredTabs[idx];
-      closePicker();
-      switchToTab(tab.id);
-    }
-    return true;
+    const tab = filteredTabs[num - 1];
+    if (!tab) return;
+    closePicker();
+    switchToTab(tab.id);
+    return;
   }
 
-  if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+  if (plain && e.key.length === 1) {
     typedFilter += e.key.toLowerCase();
     applyFilter();
-    return true;
   }
+}
 
-  return true;
+function activateSelected(newWindow: boolean): void {
+  const tab = filteredTabs[selectedIndex];
+  if (!tab) return;
+  closePicker();
+  if (newWindow) openInNewWindow(tab.id);
+  else switchToTab(tab.id);
+}
+
+function moveSelection(delta: number): void {
+  selectedIndex = Math.max(0, Math.min(selectedIndex + delta, filteredTabs.length - 1));
+  renderList();
+  listEl?.querySelector('.tab-item.selected')?.scrollIntoView({ block: 'nearest' });
+}
+
+function closeSelectedTab(): void {
+  const tab = filteredTabs[selectedIndex];
+  if (!tab || tab.active) return;
+  getAPI()?.runtime?.sendMessage?.({ type: 'close-tab', tabId: tab.id });
+  allTabs = allTabs.filter((t) => t.id !== tab.id);
+  filteredTabs = filteredTabs.filter((t) => t.id !== tab.id);
+  if (selectedIndex >= filteredTabs.length) selectedIndex = Math.max(0, filteredTabs.length - 1);
+  renderList();
+  showClosedIndicator();
 }
 
 async function openPicker(): Promise<void> {
@@ -261,35 +266,37 @@ function renderList(): void {
     return;
   }
 
-  const visible = filteredTabs.slice(0, 20);
-  for (let i = 0; i < visible.length; i++) {
-    const tab = visible[i];
-    const item = document.createElement('div');
-    item.className = `tab-item${i === selectedIndex ? ' selected' : ''}${tab.active ? ' active-tab' : ''}`;
-    item.setAttribute('role', 'option');
-    item.setAttribute('aria-selected', String(i === selectedIndex));
+  // Every tab is rendered (the list scrolls) so the selection is always a visible row.
+  filteredTabs.forEach((tab, i) => {
+    listEl?.appendChild(buildTabItem(tab, i));
+  });
+}
 
-    const num = i < 10 ? (i < 9 ? String(i + 1) : '0') : '';
-    const pinIcon = tab.pinned ? '<span class="pin-icon">\uD83D\uDCCC</span>' : '';
-    const audioIcon = tab.audible ? '<span class="audio-icon">\uD83D\uDD0A</span>' : '';
-    const domain = getDomain(tab.url);
+function buildTabItem(tab: TabInfo, i: number): HTMLElement {
+  const item = document.createElement('div');
+  item.className = `tab-item${i === selectedIndex ? ' selected' : ''}${tab.active ? ' active-tab' : ''}`;
+  item.setAttribute('role', 'option');
+  item.setAttribute('aria-selected', String(i === selectedIndex));
 
-    const faviconHtml = tab.favIconUrl
-      ? `<img class="tab-favicon" src="${escapeHtml(tab.favIconUrl)}" width="16" height="16" alt="" />`
-      : `<span class="tab-favicon-placeholder"></span>`;
+  const num = i < 9 ? String(i + 1) : i === 9 ? '0' : '';
+  const pinIcon = tab.pinned ? '<span class="pin-icon">\uD83D\uDCCC</span>' : '';
+  const audioIcon = tab.audible ? '<span class="audio-icon">\uD83D\uDD0A</span>' : '';
 
-    item.innerHTML = `
-      <span class="tab-num">${num}</span>
-      ${faviconHtml}
-      <span class="tab-info">
-        <span class="tab-item-title">${escapeHtml(tab.title || 'Untitled')}</span>
-        <span class="tab-item-url">${escapeHtml(domain)}</span>
-      </span>
-      ${pinIcon}${audioIcon}
-      ${tab.active ? '<span class="active-dot"></span>' : ''}
-    `;
-    listEl.appendChild(item);
-  }
+  const faviconHtml = tab.favIconUrl
+    ? `<img class="tab-favicon" src="${escapeHtml(tab.favIconUrl)}" width="16" height="16" alt="" />`
+    : `<span class="tab-favicon-placeholder"></span>`;
+
+  item.innerHTML = `
+    <span class="tab-num">${num}</span>
+    ${faviconHtml}
+    <span class="tab-info">
+      <span class="tab-item-title">${escapeHtml(tab.title || 'Untitled')}</span>
+      <span class="tab-item-url">${escapeHtml(getDomain(tab.url))}</span>
+    </span>
+    ${pinIcon}${audioIcon}
+    ${tab.active ? '<span class="active-dot"></span>' : ''}
+  `;
+  return item;
 }
 
 function updateInput(): void {

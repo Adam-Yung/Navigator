@@ -41,6 +41,7 @@ export function revealElement(el: HTMLElement): void {
   }
 
   if (el === lastRevealedEl && overriddenNodes.size > 0) {
+    scheduleHide();
     return;
   }
 
@@ -75,58 +76,55 @@ export function cleanup(): void {
   lastRevealedEl = null;
 }
 
+function needsOverride(computed: CSSStyleDeclaration): boolean {
+  return (
+    Number.parseFloat(computed.opacity) < OPACITY_THRESHOLD ||
+    computed.visibility === 'hidden' ||
+    computed.pointerEvents === 'none'
+  );
+}
+
+function applyOverride(node: HTMLElement): void {
+  if (!overriddenNodes.has(node)) {
+    overriddenNodes.set(node, {
+      opacity: node.style.opacity,
+      visibility: node.style.visibility,
+      pointerEvents: node.style.pointerEvents,
+      transition: node.style.transition,
+    });
+  }
+
+  const computed = getComputedStyle(node);
+  node.style.setProperty('transition', 'none', 'important');
+  if (Number.parseFloat(computed.opacity) < OPACITY_THRESHOLD) {
+    node.style.setProperty('opacity', '1', 'important');
+  }
+  if (computed.visibility === 'hidden') {
+    node.style.setProperty('visibility', 'visible', 'important');
+  }
+  if (computed.pointerEvents === 'none') {
+    node.style.setProperty('pointer-events', 'auto', 'important');
+  }
+}
+
 function forceVisibilityIfNeeded(el: HTMLElement, chain: HTMLElement[]): void {
   if (isEffectivelyVisible(el)) {
     scheduleHide();
     return;
   }
 
-  const nodesToOverride = new Set<HTMLElement>();
+  const nodesToOverride = new Set(chain.filter((node) => needsOverride(getComputedStyle(node))));
 
-  for (const node of chain) {
-    const computed = getComputedStyle(node);
-    const opacity = Number.parseFloat(computed.opacity);
-    if (opacity < OPACITY_THRESHOLD) {
-      nodesToOverride.add(node);
-    }
-    if (computed.visibility === 'hidden') {
-      nodesToOverride.add(node);
-    }
-    if (computed.pointerEvents === 'none') {
-      nodesToOverride.add(node);
-    }
+  for (const node of [...overriddenNodes.keys()]) {
+    if (nodesToOverride.has(node)) continue;
+    restoreNode(node);
+    overriddenNodes.delete(node);
   }
 
-  const toRestore = new Map(overriddenNodes);
-  for (const [node] of toRestore) {
-    if (!nodesToOverride.has(node)) {
-      restoreNode(node);
-      overriddenNodes.delete(node);
-    }
-  }
+  for (const node of nodesToOverride) applyOverride(node);
 
-  for (const node of nodesToOverride) {
-    if (!overriddenNodes.has(node)) {
-      overriddenNodes.set(node, {
-        opacity: node.style.opacity,
-        visibility: node.style.visibility,
-        pointerEvents: node.style.pointerEvents,
-        transition: node.style.transition,
-      });
-    }
-
-    const computed = getComputedStyle(node);
-    node.style.setProperty('transition', 'none', 'important');
-    if (Number.parseFloat(computed.opacity) < OPACITY_THRESHOLD) {
-      node.style.setProperty('opacity', '1', 'important');
-    }
-    if (computed.visibility === 'hidden') {
-      node.style.setProperty('visibility', 'visible', 'important');
-    }
-    if (computed.pointerEvents === 'none') {
-      node.style.setProperty('pointer-events', 'auto', 'important');
-    }
-  }
+  // Without a pending restore the forced styles would outlive the reveal when the same element stays focused.
+  scheduleHide();
 }
 
 function scheduleHide(): void {

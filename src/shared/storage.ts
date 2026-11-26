@@ -1,27 +1,39 @@
 import { getAPI } from './browser-api';
-import { DEFAULT_SETTINGS } from './constants';
+import { DEFAULT_KEYBINDINGS, DEFAULT_SETTINGS } from './constants';
 import type { Settings } from './types';
+
+// Keybindings are merged per key so combos added in newer versions survive an upgrade from saved settings
+// that predate them. `autoScroll` is a retired setting; dropped so it is not re-exported.
+export function mergeSettings(saved: unknown): Settings {
+  const { autoScroll: _legacy, ...rest } = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>;
+  const savedBindings = rest.keybindings && typeof rest.keybindings === 'object' ? rest.keybindings : {};
+  return {
+    ...DEFAULT_SETTINGS,
+    ...rest,
+    keybindings: { ...DEFAULT_KEYBINDINGS, ...savedBindings },
+  } as Settings;
+}
 
 export async function getSettings(): Promise<Settings> {
   const api = getAPI();
-  if (!api?.storage) return { ...DEFAULT_SETTINGS };
+  if (!api?.storage) return mergeSettings(null);
 
   try {
     const result = await api.storage.sync.get('settings');
     if (result.settings) {
-      return { ...DEFAULT_SETTINGS, ...result.settings };
+      return mergeSettings(result.settings);
     }
   } catch {
     try {
       const result = await api.storage.local.get('settings');
       if (result.settings) {
-        return { ...DEFAULT_SETTINGS, ...result.settings };
+        return mergeSettings(result.settings);
       }
     } catch {
       // Fall through to defaults
     }
   }
-  return { ...DEFAULT_SETTINGS };
+  return mergeSettings(null);
 }
 
 export async function saveSettings(partial: Partial<Settings>): Promise<void> {
@@ -29,7 +41,7 @@ export async function saveSettings(partial: Partial<Settings>): Promise<void> {
   if (!api?.storage) return;
 
   const current = await getSettings();
-  const updated = { ...current, ...partial };
+  const updated = mergeSettings({ ...current, ...partial });
 
   try {
     await api.storage.sync.set({ settings: updated });
@@ -48,7 +60,7 @@ export function onSettingsChanged(callback: (settings: Settings) => void): () =>
 
   const listener = (changes: any) => {
     if (changes.settings?.newValue) {
-      callback({ ...DEFAULT_SETTINGS, ...changes.settings.newValue });
+      callback(mergeSettings(changes.settings.newValue));
     }
   };
   api.storage.onChanged.addListener(listener);

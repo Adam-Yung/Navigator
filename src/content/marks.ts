@@ -1,7 +1,8 @@
-import { buildComboString } from '../shared/keys';
+import { buildComboString, logicalLetter } from '../shared/keys';
 import type { Settings } from '../shared/types';
 import { showToast } from './indicator';
 import { registerKeyHandler } from './key-handler';
+import { releaseMode, requestMode } from './mode-manager';
 import { UI } from './ui-tokens';
 
 interface MarkEntry {
@@ -23,7 +24,7 @@ let unregisterKey: (() => void) | null = null;
 export function initMarks(initialSettings: Settings): void {
   settings = initialSettings;
   createDOM();
-  unregisterKey = registerKeyHandler(handleKey);
+  unregisterKey = registerKeyHandler(handleKey, { mode: 'marks' });
 }
 
 export function updateMarksSettings(newSettings: Settings): void {
@@ -34,6 +35,7 @@ export function deactivateMarks(): void {
   if (!active) return;
   active = false;
   promptMode = null;
+  releaseMode('marks');
   updatePrompt();
 }
 
@@ -72,6 +74,12 @@ function createDOM(): void {
   document.documentElement.appendChild(host);
 }
 
+/** Letter for a mark key; falls back to the code so Option on macOS (which rewrites e.key) still works. */
+export function markLetter(e: KeyboardEvent, usePhysicalKeys = false): string | null {
+  if (e.ctrlKey || e.metaKey) return null;
+  return logicalLetter(e, usePhysicalKeys);
+}
+
 function handleKey(e: KeyboardEvent): boolean {
   if (!settings) return false;
 
@@ -93,8 +101,8 @@ function handleKey(e: KeyboardEvent): boolean {
     return true;
   }
 
-  if (e.key.length === 1 && /^[a-z]$/i.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
-    const key = e.key.toLowerCase();
+  const key = markLetter(e, settings.usePhysicalKeys);
+  if (key) {
     if (promptMode === 'set') {
       setMark(key);
     } else if (promptMode === 'jump') {
@@ -108,6 +116,7 @@ function handleKey(e: KeyboardEvent): boolean {
 }
 
 function activatePrompt(mode: PromptMode): void {
+  requestMode('marks', deactivateMarks);
   active = true;
   promptMode = mode;
   updatePrompt();

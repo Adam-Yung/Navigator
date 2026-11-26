@@ -49,6 +49,7 @@ export function destroyCheatsheet(): void {
 }
 
 function createDOM(): void {
+  if (!settings) return;
   const existing = document.getElementById('navigator-cheatsheet-host');
   if (existing) existing.remove();
 
@@ -63,55 +64,56 @@ function createDOM(): void {
 
   overlay = document.createElement('div');
   overlay.className = 'cheatsheet hidden';
-  overlay.innerHTML = getContent(settings!);
+  overlay.innerHTML = getContent(settings);
   searchInputEl = overlay.querySelector('.cs-search-input');
   shadow.appendChild(overlay);
 
   document.documentElement.appendChild(host);
 }
 
-function handleKey(e: KeyboardEvent): boolean {
-  if (active) {
-    if ((e.key === '?' || (e.code === 'Slash' && e.shiftKey)) && e.altKey) {
+const isHelpCombo = (e: KeyboardEvent): boolean => e.key === '?' || (e.code === 'Slash' && e.shiftKey);
+
+function handleActiveKey(e: KeyboardEvent): boolean {
+  if (isHelpCombo(e) && e.altKey) {
+    deactivateCheatsheet();
+    return true;
+  }
+  if (e.key === 'Escape') {
+    if (filterQuery === '') {
       deactivateCheatsheet();
-      return true;
-    }
-    if (e.key === 'Escape') {
-      if (filterQuery !== '') {
-        filterQuery = '';
-        applyCheatsheetFilter();
-      } else {
-        deactivateCheatsheet();
-      }
-      return true;
-    }
-    if (e.key === 'Backspace') {
-      filterQuery = filterQuery.slice(0, -1);
+    } else {
+      filterQuery = '';
       applyCheatsheetFilter();
-      return true;
-    }
-    if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
-      filterQuery += e.key;
-      applyCheatsheetFilter();
-      return true;
     }
     return true;
   }
-
-  if ((e.key === '?' || (e.code === 'Slash' && e.shiftKey)) && e.altKey && !e.ctrlKey && !e.metaKey) {
-    const el = document.activeElement;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable)) {
-      return false;
-    }
-    active = true;
-    if (overlay) {
-      overlay.classList.remove('hidden');
-      overlay.style.pointerEvents = 'auto';
-    }
+  if (e.key === 'Backspace') {
+    filterQuery = filterQuery.slice(0, -1);
+    applyCheatsheetFilter();
     return true;
   }
+  if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    filterQuery += e.key;
+    applyCheatsheetFilter();
+  }
+  return true;
+}
 
-  return false;
+function isTextFieldFocused(): boolean {
+  const el = document.activeElement;
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable);
+}
+
+function handleKey(e: KeyboardEvent): boolean {
+  if (active) return handleActiveKey(e);
+  if (!(isHelpCombo(e) && e.altKey && !e.ctrlKey && !e.metaKey)) return false;
+  if (isTextFieldFocused()) return false;
+  active = true;
+  if (overlay) {
+    overlay.classList.remove('hidden');
+    overlay.style.pointerEvents = 'auto';
+  }
+  return true;
 }
 
 function applyCheatsheetFilter(): void {
@@ -216,6 +218,10 @@ function getContent(s: Settings): string {
             </div>
             <div class="key-row">
               ${keyWithHint(comboToDisplayKey(s.keybindings.quickActions), 'Quick actions', 'wide')}
+            </div>
+            <div class="key-row">
+              ${keyWithHint('1–0', 'Quick pick', 'wide')}
+              ${keyWithHint('Shift+1–0', 'Pin / unpin', 'wide')}
             </div>
           </div>
         </div>

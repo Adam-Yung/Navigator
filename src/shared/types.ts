@@ -36,7 +36,6 @@ export interface Keybindings {
 export interface Settings {
   keybindings: Keybindings;
   animDuration: number;
-  autoScroll: boolean;
   auraIntensity: 'subtle' | 'normal' | 'vibrant';
   disabledSites: string[];
   showAltHelper: boolean;

@@ -1,12 +1,16 @@
 import { buildComboString } from '../shared/keys';
 import type { Settings } from '../shared/types';
-import { getActiveMode } from './mode-manager';
+import { getActiveMode, isIdle, type Mode } from './mode-manager';
 
 type KeyCallback = (e: KeyboardEvent) => boolean;
 
 let settings: Settings | null = null;
 let extensionEnabled = true;
-const handlers: KeyCallback[] = [];
+interface Registered {
+  fn: KeyCallback;
+  mode?: Mode;
+}
+const handlers: Registered[] = [];
 
 export function initKeyHandler(initialSettings: Settings): void {
   settings = initialSettings;
@@ -23,14 +27,29 @@ export function setExtensionEnabled(enabled: boolean): void {
   extensionEnabled = enabled;
 }
 
+const toggleListeners: ((enabled: boolean) => void)[] = [];
+
+export function onExtensionToggled(listener: (enabled: boolean) => void): void {
+  toggleListeners.push(listener);
+}
+
+// Single entry point for the combo, the quick action and the runtime message.
+export function toggleExtension(): boolean {
+  extensionEnabled = !extensionEnabled;
+  for (const listener of toggleListeners) listener(extensionEnabled);
+  return extensionEnabled;
+}
+
 export function isExtensionEnabled(): boolean {
   return extensionEnabled;
 }
 
-export function registerKeyHandler(handler: KeyCallback): () => void {
-  handlers.push(handler);
+/** A handler tagged with `mode` is offered keys first while that mode is active, ahead of always-on handlers. */
+export function registerKeyHandler(handler: KeyCallback, opts: { mode?: Mode } = {}): () => void {
+  const entry: Registered = { fn: handler, mode: opts.mode };
+  handlers.push(entry);
   return () => {
-    const idx = handlers.indexOf(handler);
+    const idx = handlers.indexOf(entry);
     if (idx !== -1) handlers.splice(idx, 1);
   };
 }
@@ -52,8 +71,15 @@ export function registerKeyupHandler(handler: (e: KeyboardEvent) => void): () =>
   };
 }
 
-function isEditableActive(): boolean {
-  const el = document.activeElement;
+// Walks into open shadow roots so a field inside a web component counts.
+export function deepActiveElement(): Element | null {
+  let el: Element | null = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
+
+export function isEditableActive(): boolean {
+  const el = deepActiveElement();
   if (!el) return false;
   const tag = el.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
@@ -62,30 +88,46 @@ function isEditableActive(): boolean {
   return role === 'textbox' || role === 'searchbox' || role === 'combobox';
 }
 
-function isModalModeActive(): boolean {
+export function isModalModeActive(): boolean {
+  return !isIdle();
+}
+
+// Windows reports AltGr as Ctrl+Alt, so a typed character must not be read as the toggle combo.
+function isTypingCharacter(e: KeyboardEvent): boolean {
+  if (e.getModifierState?.('AltGraph')) return true;
+  if (!isEditableActive()) return false;
+  const plain = /^Key([A-Z])$/.exec(e.code);
+  const isSingleChar = e.key.length === 1;
+  return isSingleChar && (!plain || e.key.toLowerCase() !== plain[1].toLowerCase());
+}
+
+// The active mode owns its keys: otherwise always-on Alt handlers steal them (Alt+J scrolls instead of jumping to mark j).
+function dispatchKey(e: KeyboardEvent): boolean {
   const mode = getActiveMode();
-  return mode === 'caret' || mode === 'picker' || mode === 'search';
+  const owners = mode === 'idle' ? [] : handlers.filter((h) => h.mode === mode);
+  for (const h of owners) if (h.fn(e)) return true;
+  for (const h of handlers) {
+    if (!owners.includes(h) && h.fn(e)) return true;
+  }
+  return false;
 }
 
 function handleKeydown(e: KeyboardEvent): void {
-  if (!settings || !extensionEnabled) return;
+  if (!settings) return;
 
-  if (!e.altKey && isEditableActive() && !isModalModeActive()) return;
-
-  const combo = buildComboString(e);
-
-  if (combo === settings.keybindings.toggleExtension) {
+  if (buildComboString(e) === settings.keybindings.toggleExtension && !isTypingCharacter(e)) {
     e.preventDefault();
     e.stopPropagation();
+    toggleExtension();
     return;
   }
 
-  for (const handler of handlers) {
-    if (handler(e)) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
+  if (!extensionEnabled) return;
+  if (!e.altKey && isEditableActive() && !isModalModeActive()) return;
+
+  if (dispatchKey(e)) {
+    e.preventDefault();
+    e.stopPropagation();
   }
 }
 

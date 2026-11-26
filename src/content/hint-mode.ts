@@ -1,16 +1,16 @@
 import { AURA_COLOR } from '../shared/constants';
-import { getQuickPickPriority } from './element-scoring';
-import { buildComboString } from '../shared/keys';
+import { buildComboString, logicalLetter } from '../shared/keys';
 import type { IndexedElement, Settings } from '../shared/types';
 import { escapeHtml } from '../shared/utils';
 import { cancelAltHoldTimer } from './alt-hold-helper';
 import { hide as hideAura, transitionTo } from './aura-ring';
+import { detectActiveModal, scanVisibleElements } from './element-scan';
 import { pushFocus } from './focus-history';
 import { revealElement } from './hover-manager';
 import { announce } from './indicator';
 import { registerKeyHandler } from './key-handler';
 import { releaseMode, requestMode } from './mode-manager';
-import { detectActiveModal, invalidateElementCache, scanVisibleElements } from './mutation-observer';
+import { viewportSize } from './viewport';
 
 function getHintChars(): string[] {
   return (settings?.hintChars || 'asdfghjklqwertyuiopzxcvbnm').split('');
@@ -118,7 +118,7 @@ export function initHintMode(): void {
 
 export function initPickerKeybinding(initialSettings: Settings): void {
   settings = initialSettings;
-  unregisterKey = registerKeyHandler(handlePickerKeydown);
+  unregisterKey = registerKeyHandler(handlePickerKeydown, { mode: 'picker' });
 }
 
 export function updatePickerSettings(newSettings: Settings): void {
@@ -168,141 +168,167 @@ export function destroyHintMode(): void {
 
 // === Key Handler ===
 
+export type NavDirection = 'left' | 'right' | 'up' | 'down';
+
+const NAV_BY_LETTER: Record<string, NavDirection> = { h: 'left', l: 'right', k: 'up', j: 'down' };
+const NAV_BY_ARROW: Record<string, NavDirection> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+};
+
+// logicalLetter falls back to e.code: on macOS Option+H yields a special character in e.key.
+export function getNavDirection(e: Pick<KeyboardEvent, 'key' | 'code'>, usePhysicalKeys = false): NavDirection | null {
+  const letter = logicalLetter(e, usePhysicalKeys);
+  return (letter && NAV_BY_LETTER[letter]) || NAV_BY_ARROW[e.code] || null;
+}
+
+export function zoneIndexForKey(
+  e: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey'>,
+  usePhysicalKeys = false,
+): number {
+  if (e.ctrlKey || e.metaKey) return -1;
+  const letter = logicalLetter(e, usePhysicalKeys);
+  return letter ? ZONE_KEYS.indexOf(letter) : -1;
+}
+
 function handlePickerKeydown(e: KeyboardEvent): boolean {
   if (!settings) return false;
+  if (phase === 'inactive') return handleInactiveKey(e, settings);
+  if (phase === 'zone-select') return handleZoneSelectKey(e);
+  return handleZoomedKey(e);
+}
 
-  if (phase === 'inactive') {
-    const combo = buildComboString(e);
-    if (combo === settings.keybindings.picker) {
-      startZoneSelection();
-      return true;
-    }
-    return false;
+function handleInactiveKey(e: KeyboardEvent, current: Settings): boolean {
+  if (buildComboString(e) !== current.keybindings.picker) return false;
+  startZoneSelection();
+  return true;
+}
+
+function handleZoneSelectKey(e: KeyboardEvent): boolean {
+  if (e.key === 'Escape') {
+    exitPicker();
+    return true;
   }
+  if (e.key === 'Enter') {
+    zoomToAllElements();
+    return true;
+  }
+  const zoneIdx = zoneIndexForKey(e, !!settings?.usePhysicalKeys);
+  if (zoneIdx !== -1) spotlightZone(zoneIdx);
+  return true;
+}
 
-  if (phase === 'zone-select') {
-    if (e.key === 'Escape') {
-      exitPicker();
-      return true;
-    }
-    if (e.key === 'Enter') {
-      phase = 'zone-zoomed';
-      activeZone = -1;
-      hideZoneMarkers();
-      if (dimOverlay) dimOverlay.classList.add('hidden');
-      updateMiniMap(-1);
-      renderLabelsForScope(null);
-      if (modalEl) modalEl.classList.remove('hidden');
-      updateModal();
-      return true;
-    }
-    const zoneIdx = ZONE_KEYS.indexOf(e.key.toLowerCase());
-    if (zoneIdx !== -1 && !e.altKey && !e.ctrlKey && !e.metaKey) {
-      spotlightZone(zoneIdx);
-      return true;
-    }
+function zoomToAllElements(): void {
+  phase = 'zone-zoomed';
+  activeZone = -1;
+  hideZoneMarkers();
+  if (dimOverlay) dimOverlay.classList.add('hidden');
+  updateMiniMap(-1);
+  renderLabelsForScope(null);
+  if (modalEl) modalEl.classList.remove('hidden');
+  updateModal();
+}
+
+function handleZoomedKey(e: KeyboardEvent): boolean {
+  if (e.key === 'Escape') {
+    if (multiSelected.size > 0) clearMultiSelection();
+    else unselectZone();
     return true;
   }
 
-  if (phase === 'zone-zoomed') {
-    if (e.key === 'Escape') {
-      if (multiSelected.size > 0) {
-        clearMultiSelection();
-        return true;
-      }
-      unselectZone();
-      return true;
-    }
-
-    if (e.altKey && !e.ctrlKey && !e.metaKey) {
-      const direction = getNavDirection(e);
-      if (direction) {
-        navigateZone(direction);
-        return true;
-      }
-    }
-
-    if (e.key === 'Enter') {
-      if (multiSelected.size > 0) {
-        const targets = [...multiSelected];
-        exitPickerWithSelection(targets[targets.length - 1].element);
-        executeBatchAction(targets.map((h) => h.element));
-      } else if (filteredHints.length > 0) {
-        const target = filteredHints[0];
-        const newTab = e.shiftKey;
-        exitPickerWithSelection(target.element);
-        activateTarget(target.element, newTab);
-      }
-      return true;
-    }
-
-    if (e.key === 'Backspace') {
-      if (typedFilter.length > 0) {
-        typedFilter = typedFilter.slice(0, -1);
-        applyFilter();
-      }
-      return true;
-    }
-
-    if (!e.altKey && !e.ctrlKey && !e.metaKey && /^[0-9]$/.test(e.key)) {
-      const num = e.key === '0' ? 10 : parseInt(e.key, 10);
-      const idx = num - 1;
-      if (idx < filteredHints.length) {
-        const target = filteredHints[idx];
-        if (e.shiftKey) {
-          toggleMultiSelect(target);
-        } else {
-          exitPickerWithSelection(target.element);
-          activateTarget(target.element, false);
-        }
-      }
-      return true;
-    }
-
-    if (e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
-      const letter = e.key.toLowerCase();
-      const matchingHint = filteredHints.find((h) => h.label === typedFilter + letter);
-      if (matchingHint) {
-        toggleMultiSelect(matchingHint);
-        return true;
-      }
-    }
-
-    if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
-      typedFilter += e.key.toLowerCase();
-      applyFilter();
-
-      if (filteredHints.length === 1) {
-        const target = filteredHints[0];
-        exitPickerWithSelection(target.element);
-        activateTarget(target.element, false);
-      } else if (filteredHints.length === 0) {
-        flashNoMatch();
-        typedFilter = '';
-        filteredHints = [...allHints];
-        updateVisuals();
-        updateModal();
-        updateRingPosition();
-      }
-
+  if (e.altKey && !e.ctrlKey && !e.metaKey) {
+    const direction = getNavDirection(e, !!settings?.usePhysicalKeys);
+    if (direction) {
+      navigateZone(direction);
       return true;
     }
   }
 
+  if (e.key === 'Enter') {
+    confirmEnter(e.shiftKey);
+  } else if (e.key === 'Backspace') {
+    deleteTypedChar();
+  } else if (!handleDigitKey(e) && !handleShiftLetter(e)) {
+    handleTypedChar(e);
+  }
   return true;
+}
+
+function deleteTypedChar(): void {
+  if (typedFilter.length === 0) return;
+  typedFilter = typedFilter.slice(0, -1);
+  applyFilter();
+}
+
+function confirmEnter(newTab: boolean): void {
+  if (multiSelected.size > 0) {
+    const targets = [...multiSelected];
+    exitPickerWithSelection(targets[targets.length - 1].element);
+    executeBatchAction(targets.map((h) => h.element));
+    return;
+  }
+  if (filteredHints.length === 0) return;
+  const target = filteredHints[0];
+  exitPickerWithSelection(target.element);
+  activateTarget(target.element, newTab);
+}
+
+function handleDigitKey(e: KeyboardEvent): boolean {
+  if (e.altKey || e.ctrlKey || e.metaKey || !/^[0-9]$/.test(e.key)) return false;
+  const num = e.key === '0' ? 10 : Number.parseInt(e.key, 10);
+  const target = filteredHints[num - 1];
+  if (!target) return true;
+  if (e.shiftKey) {
+    toggleMultiSelect(target);
+  } else {
+    exitPickerWithSelection(target.element);
+    activateTarget(target.element, false);
+  }
+  return true;
+}
+
+function handleShiftLetter(e: KeyboardEvent): boolean {
+  if (!e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || !/^[a-zA-Z]$/.test(e.key)) return false;
+  const matchingHint = filteredHints.find((h) => h.label === typedFilter + e.key.toLowerCase());
+  if (!matchingHint) return false;
+  toggleMultiSelect(matchingHint);
+  return true;
+}
+
+function handleTypedChar(e: KeyboardEvent): void {
+  if (e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+  typedFilter += e.key.toLowerCase();
+  applyFilter();
+
+  if (filteredHints.length === 1) {
+    const target = filteredHints[0];
+    exitPickerWithSelection(target.element);
+    activateTarget(target.element, false);
+    return;
+  }
+  if (filteredHints.length === 0) {
+    flashNoMatch();
+    typedFilter = '';
+    filteredHints = [...allHints];
+    updateVisuals();
+    updateModal();
+    updateRingPosition();
+  }
 }
 
 // === Zone Selection ===
 
 function startZoneSelection(): void {
   if (!labelsContainer || !modalEl) return;
-  invalidateElementCache();
   const active = document.activeElement as HTMLElement | null;
   if (active && active !== document.body && active !== document.documentElement) {
     active.blur();
   }
   cancelAltHoldTimer();
   requestMode('picker', exitPicker);
+  watchScroll();
   ringSupressed = true;
   announce('Element picker: press A, S, D, F, G, or H to select a zone, or Enter for all');
 
@@ -340,8 +366,7 @@ function showZoneMarkers(): void {
   zoneMarkersContainer.innerHTML = '';
   zoneMarkersContainer.classList.remove('hidden');
 
-  const vw = document.documentElement.clientWidth;
-  const vh = document.documentElement.clientHeight;
+  const { vw, vh } = viewportSize();
   const zoneW = vw / ZONE_COLS;
   const zoneH = vh / ZONE_ROWS;
 
@@ -418,8 +443,7 @@ function updateMiniMap(zoneIdx: number): void {
 
 function updateMiniMapDensity(): void {
   if (!miniMapEl) return;
-  const vw = document.documentElement.clientWidth;
-  const vh = document.documentElement.clientHeight;
+  const { vw, vh } = viewportSize();
   const zoneW = vw / ZONE_COLS;
   const zoneH = vh / ZONE_ROWS;
 
@@ -450,8 +474,7 @@ function updateMiniMapDensity(): void {
 
 function showSpotlight(zoneIdx: number): void {
   if (!spotlightEl) return;
-  const vw = document.documentElement.clientWidth;
-  const vh = document.documentElement.clientHeight;
+  const { vw, vh } = viewportSize();
   const zoneW = vw / ZONE_COLS;
   const zoneH = vh / ZONE_ROWS;
   const col = zoneIdx % ZONE_COLS;
@@ -530,9 +553,28 @@ function unselectZone(): void {
   updateModal();
 }
 
+// Labels are positioned once; a wheel/trackpad scroll would leave them over the wrong elements, so a scroll
+// ends the picker instead of re-scanning under the user's fingers.
+function onPickerScroll(): void {
+  if (phase !== 'inactive') exitPicker();
+}
+
+// User-input events, not 'scroll': that fires for every element (carousels, chat auto-scroll, the scroll
+// engine's momentum tail, smooth scrollIntoView) and would close the picker on scrolls the user did not make.
+function watchScroll(): void {
+  window.addEventListener('wheel', onPickerScroll, { passive: true });
+  window.addEventListener('touchmove', onPickerScroll, { passive: true });
+}
+
+function unwatchScroll(): void {
+  window.removeEventListener('wheel', onPickerScroll);
+  window.removeEventListener('touchmove', onPickerScroll);
+}
+
 let ringLingerTimer: ReturnType<typeof setTimeout> | null = null;
 
 function exitPickerWithSelection(target: IndexedElement): void {
+  unwatchScroll();
   phase = 'inactive';
   activeZone = -1;
   ringSupressed = false;
@@ -563,6 +605,7 @@ function exitPickerWithSelection(target: IndexedElement): void {
 }
 
 function exitPicker(): void {
+  unwatchScroll();
   phase = 'inactive';
   activeZone = -1;
   ringSupressed = false;
@@ -587,15 +630,7 @@ function exitPicker(): void {
 
 // === Zone Navigation ===
 
-function getNavDirection(e: KeyboardEvent): string | null {
-  if (e.key === 'h' || e.key === 'ArrowLeft') return 'left';
-  if (e.key === 'l' || e.key === 'ArrowRight') return 'right';
-  if (e.key === 'k' || e.key === 'ArrowUp') return 'up';
-  if (e.key === 'j' || e.key === 'ArrowDown') return 'down';
-  return null;
-}
-
-function navigateZone(direction: string): void {
+function navigateZone(direction: NavDirection): void {
   if (activeZone < 0) return;
   const col = activeZone % ZONE_COLS;
   const row = Math.floor(activeZone / ZONE_COLS);
@@ -621,26 +656,10 @@ function navigateZone(direction: string): void {
 
 // === Label Rendering ===
 
-function getElementLabelPosition(el: HTMLElement): { x: number; y: number } {
-  const rect = el.getBoundingClientRect();
-  const labelHeight = 20;
-
-  let x = rect.left;
-  let y = rect.top - labelHeight - 2;
-
-  if (y < 0) {
-    y = rect.top + 2;
-    x = rect.left + 2;
-  }
-
-  return { x, y };
-}
-
 function renderLabelsForZone(zoneIdx: number): void {
   if (!labelsContainer || !modalEl) return;
 
-  const vw = document.documentElement.clientWidth;
-  const vh = document.documentElement.clientHeight;
+  const { vw, vh } = viewportSize();
   const zoneW = vw / ZONE_COLS;
   const zoneH = vh / ZONE_ROWS;
   const col = zoneIdx % ZONE_COLS;
@@ -666,92 +685,71 @@ function renderLabelsForElements(elements: IndexedElement[]): void {
   renderLabelsForScope(null, elements);
 }
 
-function renderLabelsForScope(scope: HTMLElement | null, preFiltered?: IndexedElement[]): void {
-  if (!labelsContainer || !modalEl) return;
+function resolveScopeElements(scope: HTMLElement | null, preFiltered?: IndexedElement[]): IndexedElement[] {
+  if (preFiltered) return preFiltered;
+  const elements = scanViewportElements(scope);
+  if (elements.length === 0 && scope !== null) return scanVisibleElements('document');
+  return elements;
+}
 
-  let elements: IndexedElement[];
-  if (preFiltered) {
-    elements = preFiltered;
-  } else {
-    elements = scanViewportElements(scope);
-    if (elements.length === 0 && scope !== null) {
-      elements = scanVisibleElements('document');
-    }
-  }
-  if (elements.length === 0) return;
+const LABEL_WIDTH = 28;
+const LABEL_HEIGHT = 20;
 
-  typedFilter = '';
-  multiSelected = new Set();
+// Label sits above the element, drops inside it when there is no room above, and is clamped to the viewport.
+function labelPosition(rect: DOMRect, vpW: number, vpH: number): { left: number; top: number } {
+  let left = rect.left;
+  let top = rect.top - LABEL_HEIGHT - 2;
 
-  const labels = generateLabels(elements.length);
-  allHints = [];
-  labelsContainer.innerHTML = '';
-
-  for (let i = 0; i < elements.length; i++) {
-    const entry = elements[i];
-    const label = labels[i];
-    const labelEl = document.createElement('span');
-    labelEl.className = 'hint-label';
-
-    const textNode = document.createElement('span');
-    textNode.className = 'hint-text';
-    textNode.textContent = label;
-    labelEl.appendChild(textNode);
-
-    const rect = entry.el.getBoundingClientRect();
-    const labelWidth = 28;
-    const labelHeight = 20;
-    const vpW = document.documentElement.clientWidth;
-    const vpH = document.documentElement.clientHeight;
-
-    if (rect.right < 10 || rect.left > vpW - 10 || rect.bottom < 10 || rect.top > vpH - 10) continue;
-
-    let lLeft = rect.left;
-    let lTop = rect.top - labelHeight - 2;
-
-    if (lTop < 0) {
-      lTop = rect.top + 2;
-      lLeft = rect.left + 2;
-    }
-
-    if (lLeft < 0) lLeft = rect.left + 2;
-    if (lLeft > vpW - labelWidth) lLeft = vpW - labelWidth;
-    if (lTop > vpH - labelHeight) lTop = vpH - labelHeight;
-
-    labelEl.style.left = `${lLeft}px`;
-    labelEl.style.top = `${lTop}px`;
-
-    const semanticClass = getSemanticClass(entry.el);
-    if (semanticClass) labelEl.classList.add(semanticClass);
-
-    labelsContainer.appendChild(labelEl);
-    allHints.push({ label, element: entry, labelEl, index: i });
+  if (top < 0) {
+    top = rect.top + 2;
+    left = rect.left + 2;
   }
 
-  const MAX_VISIBLE_LABELS = 50;
-  if (allHints.length > MAX_VISIBLE_LABELS) {
-    for (let i = MAX_VISIBLE_LABELS; i < allHints.length; i++) {
-      allHints[i].labelEl.classList.add('capped');
-    }
-  }
+  if (left < 0) left = rect.left + 2;
+  if (left > vpW - LABEL_WIDTH) left = vpW - LABEL_WIDTH;
+  if (top > vpH - LABEL_HEIGHT) top = vpH - LABEL_HEIGHT;
+  return { left, top };
+}
 
-  resolveOverlaps(allHints);
+function createHintEntry(entry: IndexedElement, label: string, index: number): HintEntry | null {
+  const labelEl = document.createElement('span');
+  labelEl.className = 'hint-label';
 
+  const textNode = document.createElement('span');
+  textNode.className = 'hint-text';
+  textNode.textContent = label;
+  labelEl.appendChild(textNode);
+
+  const rect = entry.el.getBoundingClientRect();
+  const { vw: vpW, vh: vpH } = viewportSize();
+  if (rect.right < 10 || rect.left > vpW - 10 || rect.bottom < 10 || rect.top > vpH - 10) return null;
+
+  const { left, top } = labelPosition(rect, vpW, vpH);
+  labelEl.style.left = `${left}px`;
+  labelEl.style.top = `${top}px`;
+
+  const semanticClass = getSemanticClass(entry.el);
+  if (semanticClass) labelEl.classList.add(semanticClass);
+
+  return { label, element: entry, labelEl, index };
+}
+
+const MAX_VISIBLE_LABELS = 50;
+
+function applyHintColors(): number[] {
   const colorIndices = settings?.colorfulHints ? assignHintColors(allHints) : [];
   if (settings?.colorfulHints && colorIndices.length > 0) {
     for (let i = 0; i < allHints.length; i++) {
-      const c = HINT_COLORS[colorIndices[i]];
-      allHints[i].labelEl.style.borderColor = c.border;
+      allHints[i].labelEl.style.borderColor = HINT_COLORS[colorIndices[i]].border;
     }
   }
-  highlightTargetElements(allHints, colorIndices);
+  return colorIndices;
+}
 
-  filteredHints = [...allHints];
-
-  const vcx = document.documentElement.clientWidth / 2;
-  const vcy = document.documentElement.clientHeight / 2;
+function animateLabelsIn(): void {
+  const vcx = viewportSize().vw / 2;
+  const vcy = viewportSize().vh / 2;
   const maxDist = Math.sqrt(vcx * vcx + vcy * vcy);
-
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   for (const hint of allHints) {
@@ -765,19 +763,49 @@ function renderLabelsForScope(scope: HTMLElement | null, preFiltered?: IndexedEl
 
     if (prefersReducedMotion) {
       hint.labelEl.style.opacity = String(opacity);
-    } else {
-      const delay = (dist / maxDist) * 120;
-      hint.labelEl.animate(
-        [
-          { opacity: '0', transform: 'scale(0.8)' },
-          { opacity: String(opacity), transform: 'scale(1)' },
-        ],
-        { duration: 150, delay, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'forwards' },
-      );
-      hint.labelEl.style.opacity = '0';
+      continue;
     }
+    const delay = (dist / maxDist) * 120;
+    hint.labelEl.animate(
+      [
+        { opacity: '0', transform: 'scale(0.8)' },
+        { opacity: String(opacity), transform: 'scale(1)' },
+      ],
+      { duration: 150, delay, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'forwards' },
+    );
+    hint.labelEl.style.opacity = '0';
+  }
+}
+
+function renderLabelsForScope(scope: HTMLElement | null, preFiltered?: IndexedElement[]): void {
+  if (!labelsContainer || !modalEl) return;
+
+  const elements = resolveScopeElements(scope, preFiltered);
+  if (elements.length === 0) return;
+
+  typedFilter = '';
+  multiSelected = new Set();
+
+  const labels = generateHintLabels(elements.length, getHintChars());
+  allHints = [];
+  labelsContainer.innerHTML = '';
+
+  for (let i = 0; i < elements.length; i++) {
+    const hint = createHintEntry(elements[i], labels[i], i);
+    if (!hint) continue;
+    labelsContainer.appendChild(hint.labelEl);
+    allHints.push(hint);
   }
 
+  for (let i = MAX_VISIBLE_LABELS; i < allHints.length; i++) {
+    allHints[i].labelEl.classList.add('capped');
+  }
+
+  resolveOverlaps(allHints);
+  highlightTargetElements(allHints, applyHintColors());
+
+  filteredHints = [...allHints];
+  animateLabelsIn();
   updateRingPosition();
   updateMultiBadge();
 }
@@ -811,7 +839,8 @@ function isMeaningfulScope(el: HTMLElement): boolean {
   const style = getComputedStyle(el);
   if (style.display === 'none' || style.visibility === 'hidden') return false;
   if (parseFloat(style.opacity) < 0.1) return false;
-  const vpArea = document.documentElement.clientWidth * document.documentElement.clientHeight;
+  const { vw, vh } = viewportSize();
+  const vpArea = vw * vh;
   const area = rect.width * rect.height;
   if (area < vpArea * 0.05) return false;
   return true;
@@ -830,50 +859,46 @@ function buildSelector(el: HTMLElement): string {
   return tag + classes;
 }
 
+function openInNewTab(el: HTMLElement): void {
+  if (el.tagName === 'A') {
+    const href = (el as HTMLAnchorElement).href;
+    if (href) {
+      window.open(href, '_blank');
+      return;
+    }
+  }
+  el.dispatchEvent(new MouseEvent('click', { ctrlKey: true, metaKey: true, bubbles: true, cancelable: true }));
+}
+
+function activateInPlace(el: HTMLElement): void {
+  if (el.tagName === 'SELECT') {
+    el.focus();
+    (el as any).showPicker?.();
+    return;
+  }
+  el.focus();
+  if (isEditableElement(el)) return;
+
+  const rect = el.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const eventInit = { bubbles: true, cancelable: true, clientX: cx, clientY: cy, view: window };
+  el.dispatchEvent(new PointerEvent('pointerdown', eventInit));
+  el.dispatchEvent(new MouseEvent('mousedown', eventInit));
+  if (!el.isConnected) return;
+  el.dispatchEvent(new PointerEvent('pointerup', eventInit));
+  el.dispatchEvent(new MouseEvent('mouseup', eventInit));
+  el.click();
+}
+
 function activateTarget(indexed: IndexedElement, newTab: boolean): void {
   lastPickedElement = indexed.el;
   lastAction = { selector: buildSelector(indexed.el), newTab };
   pushFocus(indexed.el);
   revealElement(indexed.el);
 
-  if (newTab) {
-    if (indexed.el.tagName === 'A') {
-      const href = (indexed.el as HTMLAnchorElement).href;
-      if (href) {
-        window.open(href, '_blank');
-        return;
-      }
-    }
-    const clickEvent = new MouseEvent('click', {
-      ctrlKey: true,
-      metaKey: true,
-      bubbles: true,
-      cancelable: true,
-    });
-    indexed.el.dispatchEvent(clickEvent);
-  } else {
-    if (indexed.el.tagName === 'SELECT') {
-      indexed.el.focus();
-      (indexed.el as any).showPicker?.();
-      return;
-    }
-    const isEditable = isEditableElement(indexed.el);
-    if (isEditable) {
-      indexed.el.focus();
-    } else {
-      indexed.el.focus();
-      const rect = indexed.el.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const eventInit = { bubbles: true, cancelable: true, clientX: cx, clientY: cy, view: window };
-      indexed.el.dispatchEvent(new PointerEvent('pointerdown', eventInit));
-      indexed.el.dispatchEvent(new MouseEvent('mousedown', eventInit));
-      if (!indexed.el.isConnected) return;
-      indexed.el.dispatchEvent(new PointerEvent('pointerup', eventInit));
-      indexed.el.dispatchEvent(new MouseEvent('mouseup', eventInit));
-      indexed.el.click();
-    }
-  }
+  if (newTab) openInNewTab(indexed.el);
+  else activateInPlace(indexed.el);
 }
 
 export function repeatLastAction(): void {
@@ -919,25 +944,14 @@ function updateMultiBadge(): void {
 
 function executeBatchAction(elements: IndexedElement[]): void {
   const allLinks = elements.every((e) => e.el.tagName === 'A' && (e.el as HTMLAnchorElement).href);
-  const allCheckboxes = elements.every(
-    (e) =>
-      (e.el.tagName === 'INPUT' && (e.el as HTMLInputElement).type === 'checkbox') ||
-      e.el.getAttribute('role') === 'checkbox',
-  );
 
-  if (allLinks) {
-    for (const indexed of elements) {
-      const href = (indexed.el as HTMLAnchorElement).href;
-      if (href) window.open(href, '_blank');
-    }
-  } else if (allCheckboxes) {
-    for (const indexed of elements) {
+  for (const indexed of elements) {
+    if (!allLinks) {
       indexed.el.click();
+      continue;
     }
-  } else {
-    for (const indexed of elements) {
-      indexed.el.click();
-    }
+    const href = (indexed.el as HTMLAnchorElement).href;
+    if (href) window.open(href, '_blank');
   }
 
   if (elements.length > 0) {
@@ -950,32 +964,11 @@ function executeBatchAction(elements: IndexedElement[]): void {
 
 // === Quick-pick ===
 
-export function activateQuickPick(idx: number): void {
-  const elements = scanVisibleElements();
-  const vh = document.documentElement.clientHeight;
-  const vw = document.documentElement.clientWidth;
-  const vpArea = vh * vw;
-
-  const scored = elements
-    .map((el) => {
-      const rect = el.el.getBoundingClientRect();
-      const inViewport = rect.top < vh && rect.bottom > 0 && rect.left < vw && rect.right > 0;
-      const area = rect.width * rect.height;
-      const priority = getQuickPickPriority(el.el);
-      return { el, inViewport, area, priority, rect };
-    })
-    .filter((s) => s.inViewport && s.area < vpArea * 0.8);
-
-  scored.sort((a, b) => {
-    if (a.priority !== b.priority) return b.priority - a.priority;
-    if (a.rect.top !== b.rect.top) return a.rect.top - b.rect.top;
-    return a.rect.left - b.rect.left;
-  });
-
-  if (idx >= scored.length) return;
-
-  const target = scored[idx].el;
-  activateTarget(target, false);
+// Activates an element chosen outside the picker (quick-pick) with the picker's own click/focus semantics,
+// so Alt+. repeats it and focus history records it.
+export function activateElement(el: HTMLElement): void {
+  const rect = el.getBoundingClientRect();
+  activateTarget({ el, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2, rect }, false);
 }
 
 // === Utility Functions ===
@@ -1079,33 +1072,26 @@ function flashNoMatch(): void {
   }, 300);
 }
 
-function generateLabels(count: number): string[] {
-  const chars = getHintChars();
-  if (chars.length === 0) return Array.from({ length: count }, (_, i) => String(i + 1));
-  if (count <= chars.length) return chars.slice(0, count);
+// Prefix-free: no label is the start of another, so typing a full label always selects exactly one hint.
+// Hardest-to-type chars (end of the alphabet) are expanded into longer labels first, keeping the easy
+// home-row chars as the short labels given to the first (most important) elements.
+export function generateHintLabels(count: number, chars: string[]): string[] {
+  const alphabet = [...new Set(chars)];
+  if (count <= 0) return [];
+  if (count <= alphabet.length) return alphabet.slice(0, count);
+  if (alphabet.length < 2) return Array.from({ length: count }, (_, i) => String(i + 1));
 
-  const labels: string[] = [];
-  let depth = 1;
-  while (labels.length < count && depth <= 5) {
-    addLabelsOfLength(depth, count, labels, chars);
-    depth++;
+  let short = [...alphabet];
+  let long: string[] = [];
+  while (short.length + long.length < count) {
+    const parent = short.pop() as string;
+    for (const c of alphabet) long.push(parent + c);
+    if (short.length === 0) {
+      short = long;
+      long = [];
+    }
   }
-  return labels;
-}
-
-function addLabelsOfLength(len: number, max: number, out: string[], chars: string[]): void {
-  const generate = (prefix: string, remaining: number): void => {
-    if (out.length >= max) return;
-    if (remaining === 0) {
-      out.push(prefix);
-      return;
-    }
-    for (const c of chars) {
-      if (out.length >= max) return;
-      generate(prefix + c, remaining - 1);
-    }
-  };
-  generate('', len);
+  return [...short, ...long].slice(0, count);
 }
 
 const HINT_COLORS = [
@@ -1117,38 +1103,34 @@ const HINT_COLORS = [
   { bg: 'rgba(15, 15, 30, 0.92)', border: 'rgba(244, 114, 182, 0.7)' },
 ];
 
+function neighborColors(hints: HintEntry[], i: number, colors: number[]): Set<number> {
+  const PROXIMITY = 60;
+  const used = new Set<number>();
+  const x = Number.parseFloat(hints[i].labelEl.style.left);
+  const y = Number.parseFloat(hints[i].labelEl.style.top);
+
+  for (let j = 0; j < i; j++) {
+    const ox = Number.parseFloat(hints[j].labelEl.style.left);
+    const oy = Number.parseFloat(hints[j].labelEl.style.top);
+    if (Math.hypot(x - ox, y - oy) < PROXIMITY) used.add(colors[j]);
+  }
+  return used;
+}
+
 function assignHintColors(hints: HintEntry[]): number[] {
   const colors: number[] = new Array(hints.length).fill(-1);
-  const PROXIMITY = 60;
 
   for (let i = 0; i < hints.length; i++) {
-    const usedByNeighbors = new Set<number>();
-    const x = parseFloat(hints[i].labelEl.style.left);
-    const y = parseFloat(hints[i].labelEl.style.top);
-
-    for (let j = 0; j < i; j++) {
-      const ox = parseFloat(hints[j].labelEl.style.left);
-      const oy = parseFloat(hints[j].labelEl.style.top);
-      if (Math.hypot(x - ox, y - oy) < PROXIMITY) {
-        usedByNeighbors.add(colors[j]);
-      }
-    }
-
-    for (let c = 0; c < HINT_COLORS.length; c++) {
-      if (!usedByNeighbors.has(c)) {
-        colors[i] = c;
-        break;
-      }
-    }
-    if (colors[i] === -1) colors[i] = i % HINT_COLORS.length;
+    const used = neighborColors(hints, i, colors);
+    const free = HINT_COLORS.findIndex((_, c) => !used.has(c));
+    colors[i] = free === -1 ? i % HINT_COLORS.length : free;
   }
   return colors;
 }
 
 function highlightTargetElements(hints: HintEntry[], colorIndices: number[]): void {
   if (!labelsContainer) return;
-  const vpW = document.documentElement.clientWidth;
-  const vpH = document.documentElement.clientHeight;
+  const { vw: vpW, vh: vpH } = viewportSize();
 
   for (let i = 0; i < hints.length; i++) {
     const hint = hints[i];
@@ -1171,46 +1153,50 @@ function highlightTargetElements(hints: HintEntry[], colorIndices: number[]): vo
   }
 }
 
-function resolveOverlaps(hints: HintEntry[]): void {
-  const LABEL_HEIGHT = 20;
-  const LABEL_WIDTH = 28;
+interface LabelBox {
+  top: number;
+  left: number;
+  bottom: number;
+  right: number;
+}
+
+function avoidPlacedLabels(top: number, left: number, placed: LabelBox[]): { top: number; left: number } {
   const MAX_DOWN_OFFSET = 40;
-  const vw = document.documentElement.clientWidth;
-  const vh = document.documentElement.clientHeight;
-  const placed: Array<{ top: number; left: number; bottom: number; right: number }> = [];
+  let finalTop = top;
+  let finalLeft = left;
+
+  for (const box of placed) {
+    const overlapsH = finalLeft < box.right && finalLeft + LABEL_WIDTH > box.left;
+    const overlapsV = finalTop < box.bottom && finalTop + LABEL_HEIGHT > box.top;
+    if (!overlapsH || !overlapsV) continue;
+
+    const downCandidate = box.bottom + 2;
+    if (downCandidate - top > MAX_DOWN_OFFSET) {
+      finalLeft = box.right + 4;
+      finalTop = top;
+    } else {
+      finalTop = downCandidate;
+    }
+  }
+  return { top: finalTop, left: finalLeft };
+}
+
+function resolveOverlaps(hints: HintEntry[]): void {
+  const { vw, vh } = viewportSize();
+  const placed: LabelBox[] = [];
 
   for (const hint of hints) {
-    const top = parseFloat(hint.labelEl.style.top);
-    const left = parseFloat(hint.labelEl.style.left);
-    let finalTop = top;
-    let finalLeft = left;
+    const top = Number.parseFloat(hint.labelEl.style.top);
+    const left = Number.parseFloat(hint.labelEl.style.left);
+    const moved = avoidPlacedLabels(top, left, placed);
 
-    for (const box of placed) {
-      const overlapsH = finalLeft < box.right && finalLeft + LABEL_WIDTH > box.left;
-      const overlapsV = finalTop < box.bottom && finalTop + LABEL_HEIGHT > box.top;
-      if (overlapsH && overlapsV) {
-        const downCandidate = box.bottom + 2;
-        if (downCandidate - top > MAX_DOWN_OFFSET) {
-          finalLeft = box.right + 4;
-          finalTop = top;
-        } else {
-          finalTop = downCandidate;
-        }
-      }
-    }
-
-    finalLeft = Math.max(0, Math.min(finalLeft, vw - LABEL_WIDTH));
-    finalTop = Math.max(0, Math.min(finalTop, vh - LABEL_HEIGHT));
+    const finalLeft = Math.max(0, Math.min(moved.left, vw - LABEL_WIDTH));
+    const finalTop = Math.max(0, Math.min(moved.top, vh - LABEL_HEIGHT));
 
     if (finalTop !== top) hint.labelEl.style.top = `${finalTop}px`;
     if (finalLeft !== left) hint.labelEl.style.left = `${finalLeft}px`;
 
-    placed.push({
-      top: finalTop,
-      left: finalLeft,
-      bottom: finalTop + LABEL_HEIGHT,
-      right: finalLeft + LABEL_WIDTH,
-    });
+    placed.push({ top: finalTop, left: finalLeft, bottom: finalTop + LABEL_HEIGHT, right: finalLeft + LABEL_WIDTH });
   }
 }
 
@@ -1237,21 +1223,22 @@ function hideTooltip(): void {
   if (tooltipEl) tooltipEl.classList.add('hidden');
 }
 
+function linkTooltip(el: HTMLElement): string | null {
+  if (el.tagName !== 'A') return null;
+  const href = (el as HTMLAnchorElement).href;
+  if (!href) return null;
+  return href.length > 50 ? `${href.slice(0, 47)}...` : href;
+}
+
 function getTooltipText(el: HTMLElement): string | null {
-  if (el.tagName === 'A') {
-    const href = (el as HTMLAnchorElement).href;
-    if (href) return href.length > 50 ? `${href.slice(0, 47)}...` : href;
-  }
+  const link = linkTooltip(el);
+  if (link) return link;
   const ariaLabel = el.getAttribute('aria-label');
   if (ariaLabel) return ariaLabel;
-  if (el.tagName === 'INPUT') {
-    return (el as HTMLInputElement).placeholder || el.getAttribute('aria-label') || null;
-  }
-  if (el.tagName === 'BUTTON') {
-    const text = el.textContent?.trim();
-    if (text && text.length < 40) return text;
-  }
-  return null;
+  if (el.tagName === 'INPUT') return (el as HTMLInputElement).placeholder || null;
+  if (el.tagName !== 'BUTTON') return null;
+  const text = el.textContent?.trim();
+  return text && text.length < 40 ? text : null;
 }
 
 function getElementName(el: HTMLElement): string {

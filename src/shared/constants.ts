@@ -31,7 +31,6 @@ export const DEFAULT_KEYBINDINGS: Keybindings = {
 export const DEFAULT_SETTINGS: Settings = {
   keybindings: DEFAULT_KEYBINDINGS,
   animDuration: 200,
-  autoScroll: true,
   auraIntensity: 'normal',
   disabledSites: [],
   showAltHelper: true,
@@ -59,6 +58,8 @@ export const NAV_SELECTORS = [
   '[role="menuitem"]',
   '[role="checkbox"]',
   '[role="radio"]',
+  '[role="treeitem"]',
+  '[role="option"]',
 ].join(', ');
 
 export const AURA_COLOR = 'hsl(250, 80%, 65%)';

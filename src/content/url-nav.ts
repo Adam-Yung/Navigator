@@ -2,6 +2,7 @@ import { buildComboString } from '../shared/keys';
 import type { Settings } from '../shared/types';
 import { showToast } from './indicator';
 import { registerKeyHandler } from './key-handler';
+import { viewportSize } from './viewport';
 
 let settings: Settings | null = null;
 let unregisterKey: (() => void) | null = null;
@@ -83,7 +84,7 @@ function focusFirstInput(): void {
   const inputs = document.querySelectorAll<HTMLElement>(selectors);
   for (const input of inputs) {
     const rect = input.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.top < document.documentElement.clientHeight) {
+    if (rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.top < viewportSize().vh) {
       input.focus();
       showToast('Input focused', 1500, 'success');
       return;

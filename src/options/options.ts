@@ -1,10 +1,22 @@
 import { getAPI } from '../shared/browser-api';
 import { DEFAULT_SETTINGS } from '../shared/constants';
 import { buildComboString } from '../shared/keys';
-import { getSettings, saveSettings } from '../shared/storage';
+import { getSettings, mergeSettings, saveSettings } from '../shared/storage';
 import type { Keybindings, Settings } from '../shared/types';
+import { checkCombo, collectPins, pinSlotName, type QuickPickRecord, withPinCleared } from './helpers';
 
 const _api = getAPI();
+
+function setKeycaps(btn: HTMLElement, html: string): void {
+  const caps = btn.querySelector('.keycaps');
+  if (caps) caps.innerHTML = html;
+}
+
+function el(id: string): HTMLElement {
+  const found = document.getElementById(id);
+  if (!found) throw new Error(`Missing #${id}`);
+  return found;
+}
 
 let settings: Settings = { ...DEFAULT_SETTINGS };
 let recordingButton: HTMLButtonElement | null = null;
@@ -15,6 +27,7 @@ async function init(): Promise<void> {
   renderAppearance();
   renderBehavior();
   renderDisabledSites();
+  renderPins().catch(() => {});
   setupPreview();
   setupListeners();
 }
@@ -41,7 +54,7 @@ function renderKeybindings(): void {
   for (const btn of buttons) {
     const key = btn.dataset.key as keyof Keybindings;
     if (key && settings.keybindings[key]) {
-      btn.querySelector('.keycaps')!.innerHTML = comboToKeycaps(settings.keybindings[key]);
+      setKeycaps(btn, comboToKeycaps(settings.keybindings[key]));
     }
   }
   clearConflictWarning();
@@ -50,7 +63,7 @@ function renderKeybindings(): void {
 function renderAppearance(): void {
   const slider = document.getElementById('anim-duration') as HTMLInputElement;
   slider.value = String(settings.animDuration);
-  document.getElementById('anim-duration-val')!.textContent = `${settings.animDuration}ms`;
+  el('anim-duration-val').textContent = `${settings.animDuration}ms`;
 
   const radios = document.querySelectorAll<HTMLInputElement>('input[name="aura-intensity"]');
   for (const radio of radios) {
@@ -59,24 +72,23 @@ function renderAppearance(): void {
 }
 
 function renderBehavior(): void {
-  (document.getElementById('auto-scroll') as HTMLInputElement).checked = settings.autoScroll;
   (document.getElementById('show-alt-helper') as HTMLInputElement).checked = settings.showAltHelper;
 
   const delaySlider = document.getElementById('alt-helper-delay') as HTMLInputElement;
   delaySlider.value = String(settings.altHelperDelay);
-  document.getElementById('alt-helper-delay-val')!.textContent = `${settings.altHelperDelay}ms`;
+  el('alt-helper-delay-val').textContent = `${settings.altHelperDelay}ms`;
 
   const baseVel = document.getElementById('scroll-base-velocity') as HTMLInputElement;
   baseVel.value = String(settings.scrollBaseVelocity);
-  document.getElementById('scroll-base-velocity-val')!.textContent = String(settings.scrollBaseVelocity);
+  el('scroll-base-velocity-val').textContent = String(settings.scrollBaseVelocity);
 
   const maxVel = document.getElementById('scroll-max-velocity') as HTMLInputElement;
   maxVel.value = String(settings.scrollMaxVelocity);
-  document.getElementById('scroll-max-velocity-val')!.textContent = String(settings.scrollMaxVelocity);
+  el('scroll-max-velocity-val').textContent = String(settings.scrollMaxVelocity);
 
   const decel = document.getElementById('scroll-decel-factor') as HTMLInputElement;
   decel.value = String(settings.scrollDecelFactor);
-  document.getElementById('scroll-decel-factor-val')!.textContent = String(settings.scrollDecelFactor);
+  el('scroll-decel-factor-val').textContent = String(settings.scrollDecelFactor);
 
   (document.getElementById('use-physical-keys') as HTMLInputElement).checked = settings.usePhysicalKeys;
   (document.getElementById('colorful-hints') as HTMLInputElement).checked = settings.colorfulHints;
@@ -97,7 +109,7 @@ function setupListeners(): void {
   document.getElementById('anim-duration')?.addEventListener('input', (e) => {
     const val = (e.target as HTMLInputElement).value;
     settings.animDuration = parseInt(val, 10);
-    document.getElementById('anim-duration-val')!.textContent = `${val}ms`;
+    el('anim-duration-val').textContent = `${val}ms`;
     updatePreviewDuration();
     debouncedSave();
   });
@@ -110,11 +122,6 @@ function setupListeners(): void {
     });
   }
 
-  document.getElementById('auto-scroll')?.addEventListener('change', (e) => {
-    settings.autoScroll = (e.target as HTMLInputElement).checked;
-    save().catch(() => {});
-  });
-
   document.getElementById('show-alt-helper')?.addEventListener('change', (e) => {
     settings.showAltHelper = (e.target as HTMLInputElement).checked;
     save().catch(() => {});
@@ -123,28 +130,28 @@ function setupListeners(): void {
   document.getElementById('alt-helper-delay')?.addEventListener('input', (e) => {
     const val = (e.target as HTMLInputElement).value;
     settings.altHelperDelay = parseInt(val, 10);
-    document.getElementById('alt-helper-delay-val')!.textContent = `${val}ms`;
+    el('alt-helper-delay-val').textContent = `${val}ms`;
     debouncedSave();
   });
 
   document.getElementById('scroll-base-velocity')?.addEventListener('input', (e) => {
     const val = (e.target as HTMLInputElement).value;
     settings.scrollBaseVelocity = parseInt(val, 10);
-    document.getElementById('scroll-base-velocity-val')!.textContent = val;
+    el('scroll-base-velocity-val').textContent = val;
     debouncedSave();
   });
 
   document.getElementById('scroll-max-velocity')?.addEventListener('input', (e) => {
     const val = (e.target as HTMLInputElement).value;
     settings.scrollMaxVelocity = parseInt(val, 10);
-    document.getElementById('scroll-max-velocity-val')!.textContent = val;
+    el('scroll-max-velocity-val').textContent = val;
     debouncedSave();
   });
 
   document.getElementById('scroll-decel-factor')?.addEventListener('input', (e) => {
     const val = (e.target as HTMLInputElement).value;
     settings.scrollDecelFactor = parseFloat(val);
-    document.getElementById('scroll-decel-factor-val')!.textContent = val;
+    el('scroll-decel-factor-val').textContent = val;
     debouncedSave();
   });
 
@@ -178,7 +185,7 @@ function setupListeners(): void {
     save().catch(() => {});
   });
 
-  document.getElementById('btn-export')!.addEventListener('click', () => {
+  el('btn-export').addEventListener('click', () => {
     const json = JSON.stringify(settings, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -189,11 +196,11 @@ function setupListeners(): void {
     URL.revokeObjectURL(url);
   });
 
-  document.getElementById('btn-import')!.addEventListener('click', () => {
+  el('btn-import').addEventListener('click', () => {
     (document.getElementById('import-file') as HTMLInputElement).click();
   });
 
-  document.getElementById('import-file')!.addEventListener('change', async (e) => {
+  el('import-file').addEventListener('change', async (e) => {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
     try {
@@ -203,7 +210,7 @@ function setupListeners(): void {
         alert('Invalid settings file');
         return;
       }
-      settings = { ...DEFAULT_SETTINGS, ...imported };
+      settings = mergeSettings(imported);
       await save();
       renderKeybindings();
       renderAppearance();
@@ -217,13 +224,17 @@ function setupListeners(): void {
 
   document.getElementById('btn-reset')?.addEventListener('click', () => {
     if (confirm('Reset all settings to defaults?')) {
-      settings = { ...DEFAULT_SETTINGS };
+      settings = mergeSettings(null);
       renderKeybindings();
       renderAppearance();
       renderBehavior();
       renderDisabledSites();
       save().catch(() => {});
     }
+  });
+
+  document.getElementById('btn-clear-pins')?.addEventListener('click', () => {
+    if (confirm('Clear all quick-pick pins on every site?')) clearPins('all').catch(() => {});
   });
 
   document.addEventListener('keydown', handleRecordingKeydown);
@@ -240,7 +251,7 @@ function startRecording(btn: HTMLButtonElement): void {
   }
   recordingButton = btn;
   btn.classList.add('recording');
-  btn.querySelector('.keycaps')!.innerHTML = '<span class="keycap">...</span>';
+  setKeycaps(btn, '<span class="keycap">...</span>');
   clearConflictWarning();
 }
 
@@ -249,7 +260,7 @@ function stopRecording(): void {
     recordingButton.classList.remove('recording');
     const key = recordingButton.dataset.key as keyof Keybindings;
     if (key) {
-      recordingButton.querySelector('.keycaps')!.innerHTML = comboToKeycaps(settings.keybindings[key]);
+      setKeycaps(recordingButton, comboToKeycaps(settings.keybindings[key]));
     }
     recordingButton = null;
   }
@@ -272,36 +283,39 @@ function handleRecordingKeydown(e: KeyboardEvent): void {
   const key = recordingButton.dataset.key as keyof Keybindings;
   if (!key) return;
 
-  const conflict = checkDuplicates(key, combo);
-  if (conflict) {
-    showConflictWarning(key, conflict, combo);
-  } else {
-    clearConflictWarning();
+  const check = checkCombo(key, combo, settings.keybindings);
+  if (!check.ok) {
+    refuseCombo(key, combo, check);
+    return;
   }
+  clearConflictWarning();
 
   settings.keybindings[key] = combo;
-  recordingButton.querySelector('.keycaps')!.innerHTML = comboToKeycaps(combo);
+  setKeycaps(recordingButton, comboToKeycaps(combo));
   save().catch(() => {});
 
   recordingButton.classList.remove('recording');
   recordingButton = null;
 }
 
-function checkDuplicates(currentKey: keyof Keybindings, combo: string): keyof Keybindings | null {
-  for (const [k, v] of Object.entries(settings.keybindings)) {
-    if (k !== currentKey && v === combo) return k as keyof Keybindings;
+function refuseCombo(
+  key: keyof Keybindings,
+  combo: string,
+  check: Exclude<ReturnType<typeof checkCombo>, { ok: true }>,
+): void {
+  const warning = document.getElementById('conflict-warning');
+  const text = warning?.querySelector('.conflict-text');
+  clearConflictWarning();
+  if (warning && text) {
+    text.textContent =
+      check.reason === 'conflict'
+        ? `${combo} is already used by "${formatKeyName(check.other)}"; "${formatKeyName(key)}" keeps its old binding`
+        : `Bindings need Alt, Ctrl or Cmd held; "${formatKeyName(key)}" keeps its old binding`;
+    warning.hidden = false;
   }
-  return null;
-}
-
-function showConflictWarning(key1: keyof Keybindings, key2: keyof Keybindings, combo: string): void {
-  const warning = document.getElementById('conflict-warning')!;
-  const text = warning.querySelector('.conflict-text')!;
-  text.textContent = `"${formatKeyName(key1)}" conflicts with "${formatKeyName(key2)}" — both set to ${combo}`;
-  warning.hidden = false;
-
-  highlightConflict(key1, true);
-  highlightConflict(key2, true);
+  highlightConflict(key, true);
+  if (check.reason === 'conflict') highlightConflict(check.other, true);
+  stopRecording();
 }
 
 function clearConflictWarning(): void {
@@ -353,37 +367,42 @@ function formatKeyName(key: keyof Keybindings): string {
   return names[key] || key;
 }
 
+function keycapLabel(part: string, isMac: boolean): string {
+  const modifiers: Record<string, [string, string]> = {
+    Ctrl: ['\u2303', 'Ctrl'],
+    Alt: ['\u2325', 'Alt'],
+    Meta: ['\u2318', 'Win'],
+    Shift: ['\u21E7', 'Shift'],
+  };
+  const mod = modifiers[part];
+  if (mod) return isMac ? mod[0] : mod[1];
+  const named: Record<string, string> = {
+    Escape: 'Esc',
+    Enter: '\u21B5',
+    Slash: '/',
+    BracketLeft: '[',
+    BracketRight: ']',
+    Quote: "'",
+  };
+  if (named[part]) return named[part];
+  if (part.startsWith('Key')) return part.slice(3);
+  if (part.startsWith('Digit')) return part.slice(5);
+  return part;
+}
+
 function comboToKeycaps(combo: string): string {
-  const parts = combo.split('+');
   const isMac = /mac/i.test((navigator as any).userAgentData?.platform ?? navigator.platform ?? '');
-
-  return parts
-    .map((part) => {
-      let display = part;
-      if (part === 'Ctrl') display = isMac ? '\u2303' : 'Ctrl';
-      else if (part === 'Alt') display = isMac ? '\u2325' : 'Alt';
-      else if (part === 'Meta') display = isMac ? '\u2318' : 'Win';
-      else if (part === 'Shift') display = isMac ? '\u21E7' : 'Shift';
-      else if (part === 'Escape') display = 'Esc';
-      else if (part === 'Enter') display = '\u21B5';
-      else if (part === 'Space') display = 'Space';
-      else if (part === 'Slash') display = '/';
-      else if (part === 'BracketLeft') display = '[';
-      else if (part === 'BracketRight') display = ']';
-      else if (part === 'Quote') display = "'";
-      else if (part.startsWith('Key')) display = part.slice(3);
-      else if (part.startsWith('Digit')) display = part.slice(5);
-
-      return `<span class="keycap">${display}</span>`;
-    })
+  return combo
+    .split('+')
+    .map((part) => `<span class="keycap">${keycapLabel(part, isMac)}</span>`)
     .join('');
 }
 
 function setupPreview(): void {
-  const area = document.getElementById('preview-area')!;
-  const ring = document.getElementById('preview-ring')!;
-  const el1 = document.getElementById('preview-el-1')!;
-  const el2 = document.getElementById('preview-el-2')!;
+  const area = el('preview-area');
+  const ring = el('preview-ring');
+  const el1 = el('preview-el-1');
+  const el2 = el('preview-el-2');
 
   let currentTarget = el1;
 
@@ -426,6 +445,56 @@ function updatePreviewDuration(): void {
   if (ring) {
     ring.style.transitionDuration = `${settings.animDuration}ms`;
   }
+}
+
+async function renderPins(): Promise<void> {
+  const list = document.getElementById('pins-list');
+  const empty = document.getElementById('pins-empty');
+  const area = getAPI()?.storage?.local;
+  if (!list || !empty || !area) return;
+  list.textContent = '';
+  const hosts = collectPins(await area.get(null));
+  empty.hidden = hosts.length > 0;
+  for (const h of hosts) {
+    const group = document.createElement('div');
+    group.className = 'pins-host';
+    const name = document.createElement('div');
+    name.className = 'pins-host-name';
+    name.textContent = h.host;
+    group.appendChild(name);
+    for (const pin of h.pins) {
+      group.appendChild(buildPinRow(h.storageKey, pin.index, pin.label));
+    }
+    list.appendChild(group);
+  }
+}
+
+function buildPinRow(storageKey: string, index: number, label: string): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'pin-row';
+  const text = document.createElement('span');
+  text.className = 'pin-label';
+  text.textContent = `${pinSlotName(index)} \u2014 ${label}`;
+  const btn = document.createElement('button');
+  btn.className = 'btn pin-remove';
+  btn.textContent = 'Remove';
+  btn.addEventListener('click', () => clearPins(index, storageKey));
+  row.append(text, btn);
+  return row;
+}
+
+// Re-read before writing so slots the content script updated since render are not clobbered.
+async function clearPins(index: number | 'all', onlyKey?: string): Promise<void> {
+  const area = getAPI()?.storage?.local;
+  if (!area) return;
+  const all = await area.get(null);
+  const writes: Record<string, QuickPickRecord> = {};
+  for (const h of collectPins(all)) {
+    if (onlyKey && h.storageKey !== onlyKey) continue;
+    writes[h.storageKey] = withPinCleared(all[h.storageKey], index);
+  }
+  await area.set(writes);
+  await renderPins();
 }
 
 init();

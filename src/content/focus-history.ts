@@ -4,6 +4,7 @@ import { transitionTo } from './aura-ring';
 import { revealElement } from './hover-manager';
 import { showToast } from './indicator';
 import { registerKeyHandler } from './key-handler';
+import { viewportSize } from './viewport';
 
 const MAX_HISTORY = 30;
 let history: HTMLElement[] = [];
@@ -62,7 +63,7 @@ function pruneDisconnected(): void {
 function goBack(): void {
   pruneDisconnected();
   if (cursor <= 0) {
-    showToast('Element removed from page', 1500, 'info');
+    showToast('No earlier focus', 1500, 'info');
     return;
   }
   cursor--;
@@ -72,7 +73,7 @@ function goBack(): void {
 function goForward(): void {
   pruneDisconnected();
   if (cursor >= history.length - 1) {
-    showToast('Element removed from page', 1500, 'info');
+    showToast('No later focus', 1500, 'info');
     return;
   }
   cursor++;
@@ -88,7 +89,7 @@ function jumpTo(el: HTMLElement): void {
   const indexed: IndexedElement = { el, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2, rect };
 
   // Scroll into view if needed
-  const inView = rect.top >= 0 && rect.bottom <= document.documentElement.clientHeight;
+  const inView = rect.top >= 0 && rect.bottom <= viewportSize().vh;
   if (!inView) {
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setTimeout(() => {

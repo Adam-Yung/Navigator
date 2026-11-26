@@ -1,6 +1,7 @@
 import { buildComboString } from '../shared/keys';
 import type { Settings } from '../shared/types';
 import { registerKeyHandler } from './key-handler';
+import { viewportSize } from './viewport';
 
 let settings: Settings | null = null;
 let unregisterKey: (() => void) | null = null;
@@ -38,25 +39,14 @@ function jumpToSection(direction: 'next' | 'prev'): void {
   if (landmarks.length === 0) return;
 
   const scrollY = window.scrollY;
-  const viewportMiddle = scrollY + document.documentElement.clientHeight / 2;
+  const viewportMiddle = scrollY + viewportSize().vh / 2;
 
-  if (direction === 'next') {
-    for (const el of landmarks) {
-      const top = el.getBoundingClientRect().top + scrollY;
-      if (top > viewportMiddle + 10) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
-    }
-  } else {
-    for (let i = landmarks.length - 1; i >= 0; i--) {
-      const top = landmarks[i].getBoundingClientRect().top + scrollY;
-      if (top < viewportMiddle - 10) {
-        landmarks[i].scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
-    }
-  }
+  const topOf = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
+  const target =
+    direction === 'next'
+      ? landmarks.find((el) => topOf(el) > viewportMiddle + 10)
+      : [...landmarks].reverse().find((el) => topOf(el) < viewportMiddle - 10);
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function getLandmarkElements(): HTMLElement[] {

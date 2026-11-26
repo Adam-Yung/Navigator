@@ -1,14 +1,15 @@
-import { buildComboString } from '../shared/keys';
+import { buildComboString, logicalLetter } from '../shared/keys';
 import type { Settings } from '../shared/types';
 import { hide as hideAura } from './aura-ring';
+import { collectDeepTextNodes, queryDeepAll } from './element-scan';
 import { activateSearchWithCallback } from './element-search';
 import { getLastPickedElement } from './hint-mode';
 import { revealElement } from './hover-manager';
 import { announce, showToast } from './indicator';
 import { registerKeyHandler } from './key-handler';
 import { releaseMode, requestMode } from './mode-manager';
-import { collectDeepTextNodes, queryDeepAll } from './mutation-observer';
 import { UI } from './ui-tokens';
+import { viewportSize } from './viewport';
 
 type CaretState = 'inactive' | 'caret' | 'visual';
 
@@ -27,15 +28,14 @@ let lastSearchMatches: HTMLElement[] = [];
 let lastSearchIndex = 0;
 let gPending = false;
 
-function matchesMotion(e: KeyboardEvent, logicalKey: string, physicalCode: string): boolean {
-  if (settings?.usePhysicalKeys) return e.code === physicalCode;
-  return e.key === logicalKey || e.key === logicalKey.toUpperCase();
+function matchesMotion(e: KeyboardEvent, logicalKey: string): boolean {
+  return logicalLetter(e, !!settings?.usePhysicalKeys) === logicalKey;
 }
 
 export function initCaretMode(initialSettings: Settings): void {
   settings = initialSettings;
   createDOM();
-  unregisterKey = registerKeyHandler(handleKey);
+  unregisterKey = registerKeyHandler(handleKey, { mode: 'caret' });
 }
 
 export function updateCaretModeSettings(newSettings: Settings): void {
@@ -138,186 +138,186 @@ function consumeCount(): number {
   return n;
 }
 
+function noMods(e: KeyboardEvent): boolean {
+  return !e.ctrlKey && !e.altKey && !e.metaKey;
+}
+
+function bareKey(e: KeyboardEvent): boolean {
+  return noMods(e) && !e.shiftKey;
+}
+
 function handleKey(e: KeyboardEvent): boolean {
   if (!settings) return false;
 
   if (!active) {
-    const combo = buildComboString(e);
-    if (combo === settings.keybindings.caretMode) {
-      activate();
-      return true;
-    }
-    return false;
+    if (buildComboString(e) !== settings.keybindings.caretMode) return false;
+    activate();
+    return true;
   }
+  return handleActiveKey(e);
+}
 
-  if (e.key === 'Escape' || (e.key === 'q' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey)) {
+function handleActiveKey(e: KeyboardEvent): boolean {
+  if (e.key === 'Escape' || (e.key === 'q' && bareKey(e))) {
     countBuffer = '';
     deactivateCaretMode();
     return true;
   }
 
-  // Count prefix: accumulate digits
-  if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
-    countBuffer += e.key;
-    return true;
-  }
-  if (e.key === '0' && countBuffer.length > 0 && !e.ctrlKey && !e.altKey && !e.metaKey) {
-    countBuffer += '0';
-    return true;
-  }
+  if (handleCountDigit(e) || handleYankOrVisual(e) || handleSearchNav(e) || handleJumpKeys(e)) return true;
+  gPending = false;
 
-  if (matchesMotion(e, 'y', 'KeyY')) {
+  if (handleMotionKey(e) || handleSearchStart(e)) return true;
+
+  countBuffer = '';
+  return true;
+}
+
+function handleCountDigit(e: KeyboardEvent): boolean {
+  if (!noMods(e)) return false;
+  const isDigit = /^[1-9]$/.test(e.key) || (e.key === '0' && countBuffer.length > 0);
+  if (!isDigit) return false;
+  countBuffer += e.key;
+  return true;
+}
+
+function toggleVisual(): void {
+  if (state === 'caret') {
+    state = 'visual';
+    updateBadge();
+    announce('Visual selection mode');
+  } else if (state === 'visual') {
+    state = 'caret';
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed) sel.collapseToEnd();
+    updateBadge();
+    announce('Caret mode');
+  }
+}
+
+function handleYankOrVisual(e: KeyboardEvent): boolean {
+  if (matchesMotion(e, 'y')) {
     copySelection();
     return true;
   }
-
-  if (matchesMotion(e, 'v', 'KeyV') && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
-    if (state === 'caret') {
-      state = 'visual';
-      updateBadge();
-      announce('Visual selection mode');
-    } else if (state === 'visual') {
-      state = 'caret';
-      const sel = window.getSelection();
-      if (sel && !sel.isCollapsed) {
-        sel.collapseToEnd();
-      }
-      updateBadge();
-      announce('Caret mode');
-    }
+  if (matchesMotion(e, 'v') && bareKey(e)) {
+    toggleVisual();
     return true;
   }
+  return false;
+}
 
-  if (matchesMotion(e, 'n', 'KeyN') && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
-    if (lastSearchMatches.length > 0) {
-      lastSearchIndex = (lastSearchIndex + 1) % lastSearchMatches.length;
-      jumpCaretToElement(lastSearchMatches[lastSearchIndex]);
-    }
-    countBuffer = '';
+function stepSearchMatch(delta: 1 | -1): void {
+  const n = lastSearchMatches.length;
+  if (n > 0) {
+    lastSearchIndex = (lastSearchIndex + delta + n) % n;
+    jumpCaretToElement(lastSearchMatches[lastSearchIndex]);
+  }
+  countBuffer = '';
+}
+
+function handleSearchNav(e: KeyboardEvent): boolean {
+  if (matchesMotion(e, 'n') && bareKey(e)) {
+    stepSearchMatch(1);
     return true;
   }
-  if (e.key === 'N' && !e.ctrlKey && !e.altKey && !e.metaKey) {
-    if (lastSearchMatches.length > 0) {
-      lastSearchIndex = (lastSearchIndex - 1 + lastSearchMatches.length) % lastSearchMatches.length;
-      jumpCaretToElement(lastSearchMatches[lastSearchIndex]);
-    }
-    countBuffer = '';
+  if (e.key === 'N' && noMods(e)) {
+    stepSearchMatch(-1);
     return true;
   }
+  return false;
+}
 
-  if (e.key === 'G' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+function placeCaretAt(node: Text, offset: number): void {
+  const sel = window.getSelection();
+  if (!sel) return;
+  const range = document.createRange();
+  range.setStart(node, offset);
+  range.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(range);
+  node.parentElement?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+function jumpToDocumentEdge(edge: 'start' | 'end'): void {
+  const nodes = getTextNodes();
+  if (nodes.length > 0) {
+    if (edge === 'end') {
+      const last = nodes[nodes.length - 1];
+      placeCaretAt(last, last.textContent?.length || 0);
+    } else {
+      placeCaretAt(nodes[0], 0);
+    }
+  }
+  updateCaretPosition();
+}
+
+function handleJumpKeys(e: KeyboardEvent): boolean {
+  if (e.key === 'G' && noMods(e)) {
     countBuffer = '';
     gPending = false;
-    const nodes = getTextNodes();
-    if (nodes.length > 0) {
-      const last = nodes[nodes.length - 1];
-      const sel = window.getSelection();
-      if (sel) {
-        const range = document.createRange();
-        range.setStart(last, last.textContent?.length || 0);
-        range.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(range);
-        last.parentElement?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      }
-    }
-    updateCaretPosition();
+    jumpToDocumentEdge('end');
     return true;
   }
-  if (e.key === 'g' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
-    if (gPending) {
-      gPending = false;
-      countBuffer = '';
-      const nodes = getTextNodes();
-      if (nodes.length > 0) {
-        const first = nodes[0];
-        const sel = window.getSelection();
-        if (sel) {
-          const range = document.createRange();
-          range.setStart(first, 0);
-          range.collapse(true);
-          sel.removeAllRanges();
-          sel.addRange(range);
-          first.parentElement?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        }
-      }
-      updateCaretPosition();
-      return true;
-    }
-    gPending = true;
-    setTimeout(() => {
-      gPending = false;
-    }, 500);
-    countBuffer = '';
-    return true;
-  }
-  gPending = false;
-
-  if (matchesMotion(e, 'w', 'KeyW')) {
-    const count = consumeCount();
-    for (let i = 0; i < count; i++) moveCaret('word', 'forward', state === 'visual');
-    updateCaretPosition();
-    return true;
-  }
-  if (matchesMotion(e, 'b', 'KeyB')) {
-    const count = consumeCount();
-    for (let i = 0; i < count; i++) moveCaret('word', 'backward', state === 'visual');
-    updateCaretPosition();
-    return true;
-  }
-
-  if (e.key === '0') {
-    countBuffer = '';
-    moveCaret('lineboundary', 'backward', state === 'visual');
-    updateCaretPosition();
-    return true;
-  }
-  if (e.key === '$') {
-    countBuffer = '';
-    moveCaret('lineboundary', 'forward', state === 'visual');
-    updateCaretPosition();
-    return true;
-  }
-
-  const extend = state === 'visual';
-
-  if (matchesMotion(e, 'h', 'KeyH') || e.key === 'ArrowLeft') {
-    const count = consumeCount();
-    for (let i = 0; i < count; i++) moveCaret('character', 'backward', extend);
-    updateCaretPosition();
-    return true;
-  }
-  if (matchesMotion(e, 'l', 'KeyL') || e.key === 'ArrowRight') {
-    const count = consumeCount();
-    for (let i = 0; i < count; i++) moveCaret('character', 'forward', extend);
-    updateCaretPosition();
-    return true;
-  }
-  if (matchesMotion(e, 'k', 'KeyK') || e.key === 'ArrowUp') {
-    const count = consumeCount();
-    for (let i = 0; i < count; i++) moveCaret('line', 'backward', extend);
-    updateCaretPosition();
-    return true;
-  }
-  if (matchesMotion(e, 'j', 'KeyJ') || e.key === 'ArrowDown') {
-    const count = consumeCount();
-    for (let i = 0; i < count; i++) moveCaret('line', 'forward', extend);
-    updateCaretPosition();
-    return true;
-  }
-
-  if (e.key === '/' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
-    countBuffer = '';
-    activateSearchWithCallback((el) => {
-      jumpCaretToElement(el);
-      hideAura();
-      lastSearchMatches = [el];
-      lastSearchIndex = 0;
-    });
-    return true;
-  }
+  if (e.key !== 'g' || !bareKey(e)) return false;
 
   countBuffer = '';
+  if (gPending) {
+    gPending = false;
+    jumpToDocumentEdge('start');
+    return true;
+  }
+  gPending = true;
+  setTimeout(() => {
+    gPending = false;
+  }, 500);
+  return true;
+}
+
+interface MotionSpec {
+  key: string;
+  code: string;
+  arrow?: string;
+  granularity: 'character' | 'word' | 'line';
+  direction: 'forward' | 'backward';
+}
+
+const MOTIONS: MotionSpec[] = [
+  { key: 'w', code: 'KeyW', granularity: 'word', direction: 'forward' },
+  { key: 'b', code: 'KeyB', granularity: 'word', direction: 'backward' },
+  { key: 'h', code: 'KeyH', arrow: 'ArrowLeft', granularity: 'character', direction: 'backward' },
+  { key: 'l', code: 'KeyL', arrow: 'ArrowRight', granularity: 'character', direction: 'forward' },
+  { key: 'k', code: 'KeyK', arrow: 'ArrowUp', granularity: 'line', direction: 'backward' },
+  { key: 'j', code: 'KeyJ', arrow: 'ArrowDown', granularity: 'line', direction: 'forward' },
+];
+
+function handleMotionKey(e: KeyboardEvent): boolean {
+  const extend = state === 'visual';
+
+  if (e.key === '0' || e.key === '$') {
+    countBuffer = '';
+    moveCaret('lineboundary', e.key === '0' ? 'backward' : 'forward', extend);
+    updateCaretPosition();
+    return true;
+  }
+
+  const motion = MOTIONS.find((m) => matchesMotion(e, m.key) || e.key === m.arrow);
+  if (!motion) return false;
+  const count = consumeCount();
+  for (let i = 0; i < count; i++) moveCaret(motion.granularity, motion.direction, extend);
+  updateCaretPosition();
+  return true;
+}
+
+function handleSearchStart(e: KeyboardEvent): boolean {
+  if (e.key !== '/' || !bareKey(e)) return false;
+  countBuffer = '';
+  activateSearchWithCallback((el) => {
+    jumpCaretToElement(el);
+    hideAura();
+    lastSearchMatches = [el];
+    lastSearchIndex = 0;
+  });
   return true;
 }
 
@@ -370,8 +370,9 @@ function hasOwnText(el: HTMLElement): boolean {
 }
 
 function findElementNearViewportCenter(): HTMLElement {
-  const cx = document.documentElement.clientWidth / 2;
-  const cy = document.documentElement.clientHeight / 2;
+  const { vw, vh } = viewportSize();
+  const cx = vw / 2;
+  const cy = vh / 2;
   const candidates = queryDeepAll('p, h1, h2, h3, h4, h5, h6, li, td, th, a, button, label, span');
   let best: HTMLElement = document.documentElement;
   let bestScore = -Infinity;
@@ -418,6 +419,14 @@ function moveCaret(
   }
 }
 
+function findTextNodeIndex(nodes: Text[], currentNode: Node | null): number {
+  if (currentNode?.nodeType === Node.TEXT_NODE) {
+    const idx = nodes.indexOf(currentNode as Text);
+    if (idx !== -1) return idx;
+  }
+  return nodes.findIndex((n) => currentNode?.contains(n) || n.parentNode === currentNode);
+}
+
 function jumpToAdjacentTextNode(direction: 'forward' | 'backward', extend: boolean): void {
   const sel = window.getSelection();
   if (!sel || sel.rangeCount === 0) return;
@@ -425,20 +434,7 @@ function jumpToAdjacentTextNode(direction: 'forward' | 'backward', extend: boole
   const nodes = getTextNodes();
   if (nodes.length === 0) return;
 
-  const currentNode = sel.focusNode;
-  let currentIdx = -1;
-
-  if (currentNode?.nodeType === Node.TEXT_NODE) {
-    currentIdx = nodes.indexOf(currentNode as Text);
-  }
-  if (currentIdx === -1) {
-    for (let i = 0; i < nodes.length; i++) {
-      if (currentNode?.contains(nodes[i]) || nodes[i].parentNode === currentNode) {
-        currentIdx = i;
-        break;
-      }
-    }
-  }
+  const currentIdx = findTextNodeIndex(nodes, sel.focusNode);
   if (currentIdx === -1) return;
 
   const nextIdx = direction === 'forward' ? currentIdx + 1 : currentIdx - 1;
@@ -485,8 +481,9 @@ function findFirstTextNode(el: Node): Text | null {
   if (el.nodeType === Node.TEXT_NODE && el.textContent?.trim()) {
     return el as Text;
   }
-  if ((el as Element).shadowRoot) {
-    const found = findFirstTextNode((el as Element).shadowRoot!);
+  const shadowRoot = (el as Element).shadowRoot;
+  if (shadowRoot) {
+    const found = findFirstTextNode(shadowRoot);
     if (found) return found;
   }
   for (const child of el.childNodes) {
@@ -509,8 +506,9 @@ function animateCaretEntry(): void {
   if (!shadow || !caretEl) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  const cx = document.documentElement.clientWidth / 2;
-  const cy = document.documentElement.clientHeight / 2;
+  const { vw, vh } = viewportSize();
+  const cx = vw / 2;
+  const cy = vh / 2;
   const caretTop = parseFloat(caretEl.style.top) || cy;
   const caretLeft = parseFloat(caretEl.style.left) || cx;
 
@@ -593,7 +591,7 @@ function scrollCaretIntoView(): void {
   if (!caretEl) return;
   const top = parseFloat(caretEl.style.top);
   const height = parseFloat(caretEl.style.height) || 18;
-  const vh = document.documentElement.clientHeight;
+  const { vh } = viewportSize();
   const margin = 60;
 
   if (top < margin) {

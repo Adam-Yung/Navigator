@@ -1,0 +1,58 @@
+# Quick-pick (Alt+1–9, Alt+0)
+
+> Verified: 2026-11-26 · Sources: `src/content/quick-pick.ts`, `src/content/quick-pick-slots.ts`, `src/content/quick-pick-store.ts`, `src/content/element-scoring.ts`, `src/content/element-key.ts`, `src/content/element-scan.ts`, `src/content/alt-hold-helper.ts`, `src/shared/quick-pick-record.ts`
+
+The user-facing behavior is described in README.md (Quick-pick section). Why it works this way is recorded in
+`docs/decisions/quick-pick.md`. This page explains how it is built.
+
+## Flow
+1. **Keys.** `alt-hold-helper.ts` owns them.
+   - Holding Alt for `altHelperDelay` shows the badges and the helper bar.
+   - Alt+digit (by `e.code`) activates a slot whether or not the badges are visible.
+   - Alt+Shift+digit toggles a pin.
+   - After a pick, the badges come back by themselves while Alt is still held.
+2. **Scan.** `scanVisibleElements()` in `element-scan.ts` returns on-screen targets: light DOM, open shadow roots and same-origin
+   iframes.
+   - The scan is scoped to an open modal when there is one.
+   - It skips the extension's own light-DOM UI (the welcome tip and the toggle toast, by exact id).
+   - Nothing is cached.
+3. **Rank.** `readTraits()` reads each element's kind, region and whether it has visible text. `rankCandidates()` is pure: it finds
+   repeated rows, drops secondary controls, same-href duplicates and nested duplicates, assigns tiers (with a headline tier for
+   long link text), and orders each tier by visual row (tops clustered
+   within 6px), then left, then DOM order.
+4. **Key.** `elementKeys()` builds each element's identity. In order of preference that is its href, its test id, a stable id or
+   name, and finally its role and accessible name. The key is hashed with cyrb53.
+   - Look-alikes that share an identity (two "Reply" buttons) get a counter and are marked not unique.
+   - A key that is not unique is never remembered and never pinned. Its counter depends on which look-alikes are on screen, so after
+     a scroll it could name the other one.
+   - A pin is accepted only when its key is unique on the whole page. Off-screen lookup also accepts only page-unique keys.
+5. **Assign.** `assignSlots()` is pure and works in this order:
+   - Pins come first.
+   - Previous slots are kept when at least 60% of them are still on screen.
+   - Free slots then go to the best-ranked remaining elements.
+6. **Activate.** `activateSlot()` uses the same `QuickPickState` the badges were drawn from.
+   - If the node was replaced in the meantime, it follows the key.
+   - A pinned element that is off screen is scrolled into view first.
+   - Activation goes through `activateElement()` in `hint-mode.ts`, so it behaves exactly like a picker click.
+
+## Storage
+`storage.local` holds one entry per host, with the key `qp:<host>`:
+
+```
+{ slots: (hash|null)[10], pins: ({key, label}|null)[10], t }
+```
+
+- Slots are hashes only.
+- A pin label is the element's name as the user saw it when pinning, and the options page shows it.
+- The record is updated in memory on every computation, but written to storage only after a pick or a pin on that host. Holding Alt
+  alone stores nothing.
+- Nothing is written in incognito (`extension.inIncognitoContext`).
+- After the first write on a page load, records unused for 90 days are pruned, and at most 300 hosts are kept.
+- Writes are debounced by 400ms.
+- Pin changes made in other tabs or on the options page are picked up through `storage.onChanged`.
+
+## Tests
+- `tests/quick-pick.test.ts` covers ranking, keys, slot stability, pins, record normalization and key mapping.
+- `tests/e2e/` runs the built extension in Chromium against fixture pages. It covers a chat list, a SPA re-render, insertion, a
+  reorder, quirks mode, the fast chord, text fields, the extension's own UI, a reload and a header-heavy page. See
+  `tests/e2e/README.md`.
