@@ -3,6 +3,48 @@
 All notable changes to the Navigator browser extension are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v3.1.2 → v3.2.0] — November 26, 2026
+
+### Changed
+
+- **Quick-pick numbers are stable.** An element keeps its number while it stays on screen: through SPA re-renders, list reorders, new elements appearing above it, and reloads. Numbers are reassigned from the ranking only when most of the screen changed. The badges and the key press now share one computation, so what is shown is what is clicked.
+- **Quick-pick picks what you act on.** Search fields come first, then text fields, then repeated list rows (chats, mails, channels), then content links, navigation links, labelled buttons and icon buttons. A row's own small controls (such as messenger's "More options") no longer take numbers, header buttons no longer fill all ten slots, and footers rank last.
+- `Alt+1`–`0` works as an instant chord, without waiting for the hold delay, and also when the helper overlay is turned off. The picked element flashes and a short toast names it.
+- Tab picker: closing a tab is `Ctrl+D` (or `Delete` with an empty filter). Typing `d` or `Backspace` no longer closes tabs, and all tabs are reachable when there are more than 20.
+- Picker hint labels are prefix-free, so a one-letter label is selected as soon as it is typed.
+- The picker closes when the page is scrolled with the mouse or trackpad, instead of leaving labels in the wrong place.
+- Search highlights use the CSS Custom Highlight API where available, so page text nodes are no longer rewritten.
+- The options page refuses a keybinding that conflicts with another one or has no modifier.
+- The picker and quick-pick also target `role="treeitem"` and `role="option"` elements (sidebar trees, listbox options).
+- While a mode or prompt is open (marks, yank, picker, search, tabs, actions, caret), it gets keys before the always-on Alt shortcuts, so `Alt+M` then `Alt+J` sets mark j instead of scrolling.
+
+### Added
+
+- Quick-pick pins: `Alt+Shift+N` pins the focused element to number N on the current site (press again to unpin). A pinned element that is off screen is scrolled to and activated. Pins are listed and removable in Options.
+- Browser end-to-end tests for quick-pick (`npm run test:e2e`).
+
+### Fixed
+
+- Quick-pick numbered a stale snapshot of the page: the element cache was never invalidated because its MutationObserver was never started. The cache and the dead observer code are removed; every use scans fresh.
+- On pages without a doctype (e.g. Hacker News), off-screen elements counted as visible because the viewport height was taken from `documentElement.clientHeight`.
+- The extension's own welcome tooltip could be offered as a quick-pick target. It is now shown once.
+- `Esc` was swallowed on every page, so site dialogs and menus could not be closed with it. It now passes through unless Navigator had something open.
+- `Ctrl+Alt+A` (toggle extension) and the "Toggle Extension" quick action did nothing.
+- On macOS, `Alt+.` (repeat), the picker's `h`/`j`/`k`/`l`, picker zone keys, mark letters and yank keys did not work while Option was held. Letters still follow the keyboard layout (AZERTY, Dvorak) unless "physical keys" is on.
+- Typing with AltGr (Ctrl+Alt on Windows layouts, e.g. Polish "ą") no longer toggles the extension.
+- Tab picker, quick actions, marks and yank no longer get stuck when opened from a text field. Focus inside shadow-DOM inputs is detected.
+- Yank's link copy always said "No link to copy".
+- Keybindings added in newer versions were missing for users with saved settings (settings are now merged with the defaults key by key).
+- Hover-revealed menus forced visible by the picker are restored afterwards.
+- The focus ring re-aligns after a smooth scroll that ended during its animation.
+- Focus history says "No earlier focus" at the start of history instead of "Element removed from page".
+- "Scroll to Bottom" works on pages whose scroller is the root element.
+- The momentum scroll no longer stutters on sites that set `scroll-behavior: smooth`.
+
+### Removed
+
+- The unused "Auto-scroll" setting.
+
 ## [v3.1.1 → v3.1.2] — September 3, 2026
 
 ### Fixed
