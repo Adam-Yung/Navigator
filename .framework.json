@@ -1,0 +1,4 @@
+{
+  "freshness": {"folders": ["docs/guides", "docs/features"], "exempt": []},
+  "links": {"skip": ["docs/decisions/", "docs/history/"]}
+}
