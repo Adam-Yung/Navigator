@@ -1,0 +1,35 @@
+docs/todo.md
+  s_be736e0035f438::t_87d8c3d18d986d 1-4
+  s_be736e0035f438::t_8821dc2830ab44 5-7
+docs/brief.md
+  s_be736e0035f438::t_87d8c3d18d986d 1-2,4-10,12-13,15,18-32
+  s_be736e0035f438::t_8821dc2830ab44 3,11,14,16-17
+.structure/biome.json
+  s_be736e0035f438::t_1059d7f7d02c6b 1-16
+scripts/verify.sh
+  s_be736e0035f438::t_10e7397206abdb 1-25
+docs/decisions/README.md
+  s_be736e0035f438::t_10e7397206abdb 1-4
+docs/README.md
+  s_be736e0035f438::t_87d8c3d18d986d 1-14
+docs/status.md
+  s_be736e0035f438::t_87d8c3d18d986d 1-14
+.framework.json
+  s_be736e0035f438::t_10e7397206abdb 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "b020c900560b0fab5c4ce7a0b89aefeb60b923e5",
+  "prompts": {},
+  "sessions": {
+    "s_be736e0035f438": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3e2829da-558b-4198-a513-a5ff40bd409d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adam Yung <adyung@paloaltonetworks.com>"
+    }
+  }
+}
