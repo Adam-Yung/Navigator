@@ -1,6 +1,6 @@
 {
   "name": "navigator",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "description": "Alt-layer keyboard navigation for the modern web \u2014 modeless, instant, always-on",
   "scripts": {
     "dev": "webpack --watch --mode development",

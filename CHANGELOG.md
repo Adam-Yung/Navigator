@@ -3,6 +3,17 @@
 All notable changes to the Navigator browser extension are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v4.0.0 → v4.1.0] — December 22, 2026
+
+### Changed
+
+- **Smoother keyboard scrolling.** One tap of `Alt+J`/`K` scrolls a bit, easing in and gliding out. Rapid taps scroll faster and faster, and the page slows as the tapping slows. Holding the key still scrolls continuously. `Alt+H`/`L` and the fast `Alt+Shift+J`/`K` work the same way.
+
+### Fixed
+
+- Quick-pick numbers stayed on screen, in the wrong places, while the page scrolled under them. A scroll key now hides them at once.
+- Keyboard scrolling ran twice as fast on 120 Hz displays as on 60 Hz ones.
+
 ## [v3.2.0 → v4.0.0] — December 22, 2026
 
 ### Changed
