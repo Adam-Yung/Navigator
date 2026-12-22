@@ -3,9 +3,13 @@ import { DEFAULT_KEYBINDINGS, DEFAULT_SETTINGS } from './constants';
 import type { Settings } from './types';
 
 // Keybindings are merged per key so combos added in newer versions survive an upgrade from saved settings
-// that predate them. `autoScroll` is a retired setting; dropped so it is not re-exported.
+// that predate them. `autoScroll` and `colorfulHints` are retired settings; dropped so they are not re-exported.
 export function mergeSettings(saved: unknown): Settings {
-  const { autoScroll: _legacy, ...rest } = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>;
+  const {
+    autoScroll: _scroll,
+    colorfulHints: _hints,
+    ...rest
+  } = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>;
   const savedBindings = rest.keybindings && typeof rest.keybindings === 'object' ? rest.keybindings : {};
   return {
     ...DEFAULT_SETTINGS,

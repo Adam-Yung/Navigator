@@ -210,7 +210,7 @@ function getContent(s: Settings): string {
           <span class="cluster-label">Pickers</span>
           <div class="cluster-keys">
             <div class="key-row">
-              ${keyWithHint(comboToDisplayKey(s.keybindings.picker), 'Elements')}
+              ${keyWithHint(comboToDisplayKey(s.keybindings.picker), 'Lens')}
               ${keyWithHint(comboToDisplayKey(s.keybindings.tabPicker), 'Tabs')}
             </div>
             <div class="key-row">

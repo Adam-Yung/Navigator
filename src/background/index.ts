@@ -32,7 +32,7 @@ api.runtime.onInstalled.addListener(async (details: any) => {
   }
 });
 
-api.runtime.onMessage.addListener((message: any, _sender: any, sendResponse: any) => {
+api.runtime.onMessage.addListener((message: any, sender: any, sendResponse: any) => {
   if (message.type === 'get-tabs') {
     api.tabs
       .query({ currentWindow: true })
@@ -47,6 +47,14 @@ api.runtime.onMessage.addListener((message: any, _sender: any, sendResponse: any
 
   if (message.type === 'switch-tab' && message.tabId) {
     api.tabs.update(message.tabId, { active: true }).catch(() => {});
+    return false;
+  }
+
+  if (message.type === 'open-tab' && typeof message.url === 'string' && /^https?:/i.test(message.url)) {
+    const opener = sender?.tab;
+    api.tabs
+      .create({ url: message.url, active: message.active !== false, index: opener ? opener.index + 1 : undefined })
+      .catch(() => {});
     return false;
   }
 

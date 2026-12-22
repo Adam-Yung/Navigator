@@ -1,5 +1,5 @@
 import { getAPI } from '../shared/browser-api';
-import { DEFAULT_SETTINGS } from '../shared/constants';
+import { DEFAULT_SETTINGS, LENS_PREFIX } from '../shared/constants';
 import { buildComboString } from '../shared/keys';
 import { getSettings, mergeSettings, saveSettings } from '../shared/storage';
 import type { Keybindings, Settings } from '../shared/types';
@@ -91,7 +91,8 @@ function renderBehavior(): void {
   el('scroll-decel-factor-val').textContent = String(settings.scrollDecelFactor);
 
   (document.getElementById('use-physical-keys') as HTMLInputElement).checked = settings.usePhysicalKeys;
-  (document.getElementById('colorful-hints') as HTMLInputElement).checked = settings.colorfulHints;
+  (document.getElementById('lens-auto-activate') as HTMLInputElement).checked = settings.lensAutoActivate;
+  (document.getElementById('lens-labels-first') as HTMLInputElement).checked = settings.lensStartMode === 'labels';
   (document.getElementById('hint-chars') as HTMLInputElement).value = settings.hintChars.split('').join(' ');
 }
 
@@ -160,9 +161,19 @@ function setupListeners(): void {
     save().catch(() => {});
   });
 
-  document.getElementById('colorful-hints')?.addEventListener('change', (e) => {
-    settings.colorfulHints = (e.target as HTMLInputElement).checked;
+  document.getElementById('lens-auto-activate')?.addEventListener('change', (e) => {
+    settings.lensAutoActivate = (e.target as HTMLInputElement).checked;
     save().catch(() => {});
+  });
+
+  document.getElementById('lens-labels-first')?.addEventListener('change', (e) => {
+    settings.lensStartMode = (e.target as HTMLInputElement).checked ? 'labels' : 'type';
+    save().catch(() => {});
+  });
+
+  document.getElementById('btn-clear-lens')?.addEventListener('click', () => {
+    if (confirm('Forget the Lens memory (learned labels and favourites) for every site?'))
+      clearLensMemory().catch(() => {});
   });
 
   document.getElementById('hint-chars')?.addEventListener('change', (e) => {
@@ -243,6 +254,13 @@ function setupListeners(): void {
       stopRecording();
     }
   });
+}
+
+async function clearLensMemory(): Promise<void> {
+  const area = getAPI()?.storage?.local;
+  if (!area) return;
+  const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(LENS_PREFIX));
+  if (keys.length > 0) await area.remove(keys);
 }
 
 function startRecording(btn: HTMLButtonElement): void {
@@ -338,7 +356,8 @@ function highlightConflict(key: keyof Keybindings, highlight: boolean): void {
 
 function formatKeyName(key: keyof Keybindings): string {
   const names: Record<keyof Keybindings, string> = {
-    picker: 'Element Picker',
+    picker: 'Lens',
+    pickerNewTab: 'Lens (new tab)',
     tabPicker: 'Tab Picker',
     search: 'Text Search',
     scrollDown: 'Scroll Down',

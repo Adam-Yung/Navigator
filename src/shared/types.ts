@@ -7,6 +7,7 @@ export interface IndexedElement {
 
 export interface Keybindings {
   picker: string;
+  pickerNewTab: string;
   tabPicker: string;
   search: string;
   scrollDown: string;
@@ -45,5 +46,6 @@ export interface Settings {
   scrollDecelFactor: number;
   usePhysicalKeys: boolean;
   hintChars: string;
-  colorfulHints: boolean;
+  lensAutoActivate: boolean;
+  lensStartMode: 'type' | 'labels';
 }

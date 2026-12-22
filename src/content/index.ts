@@ -2,6 +2,7 @@ import { getAPI } from '../shared/browser-api';
 import { comboToFullDisplay } from '../shared/keys';
 import { getSettings, onSettingsChanged } from '../shared/storage';
 import type { Settings } from '../shared/types';
+import { repeatLastAction } from './activate';
 import { initAltHoldHelper, updateAltHoldSettings } from './alt-hold-helper';
 import { initAuraRing, updateAuraSettings } from './aura-ring';
 import { initCaretMode, updateCaretModeSettings } from './caret-mode';
@@ -11,7 +12,6 @@ import { initContextualLabel } from './contextual-label';
 import { initElementSearch, updateElementSearchSettings } from './element-search';
 import { escapeAll } from './escape';
 import { initFocusHistory, updateFocusHistorySettings } from './focus-history';
-import { initHintMode, initPickerKeybinding, repeatLastAction, updatePickerSettings } from './hint-mode';
 import { initIndicator } from './indicator';
 import {
   initKeyHandler,
@@ -21,6 +21,7 @@ import {
   toggleExtension,
   updateKeyHandlerSettings,
 } from './key-handler';
+import { initLens, updateLensSettings } from './lens';
 import { initMarks, updateMarksSettings } from './marks';
 import { initQuickActions, updateQuickActionsSettings } from './quick-actions';
 import { initScrollEngine, updateScrollSettings } from './scroll-engine';
@@ -74,7 +75,7 @@ async function init(): Promise<void> {
   // Clean up stale hosts from previous injection
   for (const id of [
     'navigator-aura-host',
-    'navigator-hints-host',
+    'navigator-lens-host',
     'navigator-search-host',
     'navigator-alt-helper-host',
     'navigator-cheatsheet-host',
@@ -95,8 +96,7 @@ async function init(): Promise<void> {
   initAuraRing();
   updateAuraSettings(settings);
   initIndicator();
-  initHintMode();
-  initPickerKeybinding(settings);
+  initLens(settings);
   initScrollEngine(settings);
   initFocusHistory(settings);
   initClipboardOps(settings);
@@ -115,7 +115,7 @@ async function init(): Promise<void> {
     settings = newSettings;
     updateKeyHandlerSettings(newSettings);
     updateAuraSettings(newSettings);
-    updatePickerSettings(newSettings);
+    updateLensSettings(newSettings);
     updateScrollSettings(newSettings);
     updateFocusHistorySettings(newSettings);
     updateClipboardSettings(newSettings);

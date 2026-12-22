@@ -3,6 +3,38 @@
 All notable changes to the Navigator browser extension are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v3.2.0 → v4.0.0] — December 22, 2026
+
+### Changed
+
+- **The picker is now the Lens: type what you see.** `Alt+F`, then the first letters of the target's name. Letters that continue a name narrow the matches; any other letter is a label and picks. A name that is unique after two letters is picked right away. The 3×2 zone grid, the zone spotlight and the mini-map are gone.
+- Matching accepts prefixes across words and initials: `pu`, `pullr` and `pr` all reach "Pull requests"; `req` reaches it through its second word.
+- Labels are never a letter that could continue a matching name, so a key press is never ambiguous. Best-ranked matches get one key, the overflow two.
+- Labels sit to the left of their target, level with it, instead of on top of the text or the line above.
+- `Shift` with a label or `Enter` picks and keeps the Lens open (links go to background tabs). This replaces multi-select and batch activation.
+- `Alt+.` (repeat) finds the last target by identity, so it still works after the page re-rendered.
+- The Lens follows the page when it scrolls instead of closing; `Alt+J`/`K` scroll with it open.
+
+### Added
+
+- **Per-site memory.** A target keeps its label on a page and, when its identity is unique, across visits. The target you chose for a query becomes that query's first match. Stored locally as hashes; "Forget what the Lens learned" in Options clears it.
+- **Names for everything.** Icon buttons and image links are named from `aria-label`, `title`, alt text, SVG titles, icon classes, sprite ids, test ids or the link path, and that name is shown in a caption so it can be typed.
+- **More targets.** Elements with `cursor: pointer` or inline click handlers, widget roles (`switch`, `combobox`, `slider`…), and labels standing in for restyled checkboxes.
+- **Fewer false targets.** Anything painted over by something else (a link under a sticky header, content behind an overlay) is skipped.
+- **Off-screen targets.** Matches outside the viewport are listed under "Elsewhere on this page"; picking one scrolls to it first.
+- **Actions.** `Tab` cycles Open, New tab, Copy (link or text) and Hover. `Alt+Shift+F` opens the Lens on New tab.
+- **Label mode.** `Space` before typing labels every on-screen target at once; an option makes this the default.
+- Options: Lens section (automatic pick, labels first, label characters, forget memory) and a keybinding for the new-tab Lens.
+- Browser tests for the Lens (cases 11–17).
+
+### Fixed
+
+- A new tab opened from the picker could be blocked as a pop-up; it is now opened by the background page, next to the current tab.
+
+### Removed
+
+- Zone grid picker, multi-select badge, and the "Colorful hint labels" setting.
+
 ## [v3.1.2 → v3.2.0] — November 26, 2026
 
 ### Changed
