@@ -47,7 +47,7 @@ Then load `dist/chromium` as an unpacked extension (Chrome/Edge/Brave) or `dist/
 | `Alt+V` | Caret / Visual mode |
 | `Alt+T` | Tab Picker |
 | `Alt+Space` | Quick Actions palette |
-| `Alt+J` / `K` | Scroll down / up |
+| `Alt+J` / `K` | Scroll down / up: tap for a bit, tap rapidly to speed up, hold to keep going |
 | `Alt+H` / `L` | Scroll left / right |
 | `Alt+Shift+J` / `K` | Fast scroll |
 | `Alt+[` / `]` | History back / forward |

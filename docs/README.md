@@ -13,3 +13,4 @@
 Feature pages:
 - `docs/features/lens.md`: the Lens (Alt+F), type-what-you-see picking.
 - `docs/features/quick-pick.md`: Alt+1–0 quick-pick, slots and pins.
+- `docs/features/scroll.md`: Alt+J/K scrolling, taps and holds.

@@ -1,16 +1,22 @@
 import { buildComboString } from '../shared/keys';
 import type { Settings } from '../shared/types';
+import { cancelAltHoldTimer } from './alt-hold-helper';
 import { getTrackedElement } from './aura-ring';
 import { registerKeyHandler, registerKeyupHandler } from './key-handler';
+import { advance, atRest, type Motion, type MotionTuning, restingMotion, tap } from './scroll-motion';
 
 type ScrollDirection = 'up' | 'down' | 'left' | 'right';
 
 interface ScrollState {
-  velocity: number;
   direction: ScrollDirection;
-  accelerating: boolean;
   fast: boolean;
-  lastKeyTime: number;
+  motion: Motion;
+  /** `code` of the key that is down, null once it is released. */
+  heldCode: string | null;
+  heldSince: number;
+  lastTick: number | null;
+  /** Part of a pixel not scrolled yet: browsers round, and a slow glide would lose it every frame. */
+  remainder: number;
 }
 
 let state: ScrollState | null = null;
@@ -25,6 +31,11 @@ let mouseListenerAttached = false;
 let safetyTimerId: ReturnType<typeof setTimeout> | null = null;
 
 const SAFETY_TIMEOUT_MS = 2000;
+// Longer than a tap, shorter than the system's key repeat delay.
+const HOLD_AFTER_MS = 150;
+// After a stalled frame, move on from where the page is instead of jumping to catch up.
+const MAX_STEP_MS = 50;
+const FAST_MULTIPLIER = 4;
 
 // --- Public API (same shape as before) ---
 
@@ -112,47 +123,50 @@ function handleScrollKeydown(e: KeyboardEvent): boolean {
   const { direction, fast } = match;
 
   ensureMouseListener();
+  // The quick-pick numbers mark places on the screen, which are wrong as soon as the page moves.
+  cancelAltHoldTimer();
 
-  if (state && state.direction === direction && state.fast === fast) {
-    state.accelerating = true;
-    state.lastKeyTime = Date.now();
-    resetSafetyTimer();
-    return true;
-  }
-
-  if (state && state.direction !== direction) {
+  if (state?.direction !== direction) {
     stopScrolling();
+    state = newScroll(direction);
   }
+  const current = state;
+  current.fast = fast;
 
-  const fastMultiplier = fast ? 4 : 1;
-  const baseVelocity = settings.scrollBaseVelocity * fastMultiplier;
-  state = {
-    velocity: baseVelocity,
-    direction,
-    accelerating: true,
-    fast,
-    lastKeyTime: Date.now(),
-  };
+  // A repeat only says the key is still down; the tap was counted when it went down.
+  if (!e.repeat || current.heldCode === null) {
+    const now = performance.now();
+    if (!e.repeat) tap(current.motion, now, tuning(settings, fast));
+    current.heldCode = e.code;
+    current.heldSince = now;
+  }
 
   resetSafetyTimer();
-
-  if (rafId === null) {
-    rafId = requestAnimationFrame(scrollTick);
-  }
-
+  if (rafId === null) rafId = requestAnimationFrame(scrollTick);
   return true;
+}
+
+function newScroll(direction: ScrollDirection): ScrollState {
+  return {
+    direction,
+    fast: false,
+    motion: restingMotion(),
+    heldCode: null,
+    heldSince: 0,
+    lastTick: null,
+    remainder: 0,
+  };
+}
+
+function tuning(s: Settings, fast: boolean): MotionTuning {
+  const multiplier = fast ? FAST_MULTIPLIER : 1;
+  return { base: s.scrollBaseVelocity * multiplier, max: s.scrollMaxVelocity * multiplier, glide: s.scrollDecelFactor };
 }
 
 function handleScrollKeyup(e: KeyboardEvent): void {
   if (!state) return;
-
-  const isAlt = e.key === 'Alt' || e.code === 'AltLeft' || e.code === 'AltRight';
-  const isDirection = e.code === 'KeyJ' || e.code === 'KeyK' || e.code === 'KeyH' || e.code === 'KeyL';
-
-  if (isAlt || isDirection) {
-    if (state) {
-      state.accelerating = false;
-    }
+  if (e.key === 'Alt' || e.code.startsWith('Alt') || e.code === state.heldCode) {
+    state.heldCode = null;
     clearSafetyTimer();
   }
 }
@@ -162,9 +176,7 @@ function handleScrollKeyup(e: KeyboardEvent): void {
 function resetSafetyTimer(): void {
   clearSafetyTimer();
   safetyTimerId = setTimeout(() => {
-    if (state?.accelerating) {
-      state.accelerating = false;
-    }
+    if (state) state.heldCode = null;
   }, SAFETY_TIMEOUT_MS);
 }
 
@@ -177,29 +189,24 @@ function clearSafetyTimer(): void {
 
 // --- Scroll loop ---
 
-function scrollTick(): void {
+function scrollTick(now: number): void {
   rafId = null;
   if (!state || !settings) return;
 
-  const { direction, velocity } = state;
-  const fastMultiplier = state.fast ? 4 : 1;
-  const maxVelocity = settings.scrollMaxVelocity * fastMultiplier;
+  const elapsed = state.lastTick === null ? 1000 / 60 : Math.min(now - state.lastTick, MAX_STEP_MS);
+  state.lastTick = now;
+  const holding = state.heldCode !== null && now - state.heldSince >= HOLD_AFTER_MS;
+  const distance = advance(state.motion, elapsed, holding, tuning(settings, state.fast)) + state.remainder;
 
-  if (state.accelerating) {
-    state.velocity = Math.min(velocity + settings.scrollBaseVelocity * 0.25, maxVelocity);
-  } else {
-    state.velocity = velocity * settings.scrollDecelFactor;
-  }
-
-  if (state.velocity < 0.5 && !state.accelerating) {
+  // A key still down may become a hold, so the scroll is not over yet.
+  if (state.heldCode === null && atRest(state.motion)) {
     stopScrolling();
     return;
   }
 
-  const v = state.velocity;
-  const target = resolveScrollTarget(direction);
-
-  target.scrollBy(scrollOptions(direction, v));
+  const pixels = Math.trunc(distance);
+  state.remainder = distance - pixels;
+  if (pixels > 0) resolveScrollTarget(state.direction).scrollBy(scrollOptions(state.direction, pixels));
 
   rafId = requestAnimationFrame(scrollTick);
 }

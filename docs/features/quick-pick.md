@@ -1,6 +1,6 @@
 # Quick-pick (Alt+1–9, Alt+0)
 
-> Verified: 2026-11-26 · Sources: `src/content/quick-pick.ts`, `src/content/quick-pick-slots.ts`, `src/content/quick-pick-store.ts`, `src/content/element-scoring.ts`, `src/content/element-key.ts`, `src/content/element-scan.ts`, `src/content/alt-hold-helper.ts`, `src/shared/quick-pick-record.ts`
+> Verified: 2026-12-22 15:31 · Sources: `src/content/quick-pick.ts`, `src/content/quick-pick-slots.ts`, `src/content/quick-pick-store.ts`, `src/content/element-scoring.ts`, `src/content/element-key.ts`, `src/content/element-scan.ts`, `src/content/alt-hold-helper.ts`, `src/shared/quick-pick-record.ts`
 
 The user-facing behavior is described in README.md (Quick-pick section). Why it works this way is recorded in
 `docs/decisions/quick-pick.md`. This page explains how it is built.
@@ -10,6 +10,7 @@ The user-facing behavior is described in README.md (Quick-pick section). Why it 
    - Holding Alt for `altHelperDelay` shows the badges and the helper bar.
    - Alt+digit (by `e.code`) activates a slot whether or not the badges are visible.
    - Alt+Shift+digit toggles a pin.
+   - A scroll key hides the badges at once, because they mark places on the screen (`docs/features/scroll.md`).
    - After a pick, the badges come back by themselves while Alt is still held.
 2. **Scan.** `scanVisibleElements()` in `element-scan.ts` returns on-screen targets: light DOM, open shadow roots and same-origin
    iframes.
@@ -33,7 +34,7 @@ The user-facing behavior is described in README.md (Quick-pick section). Why it 
 6. **Activate.** `activateSlot()` uses the same `QuickPickState` the badges were drawn from.
    - If the node was replaced in the meantime, it follows the key.
    - A pinned element that is off screen is scrolled into view first.
-   - Activation goes through `activateElement()` in `hint-mode.ts`, so it behaves exactly like a picker click.
+   - Activation goes through `activateElement()` in `activate.ts`, so it behaves exactly like a Lens pick.
 
 ## Storage
 `storage.local` holds one entry per host, with the key `qp:<host>`:
