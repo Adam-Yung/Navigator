@@ -1,9 +1,9 @@
 import { buildComboString, logicalLetter } from '../shared/keys';
 import type { Settings } from '../shared/types';
+import { getLastPickedElement } from './activate';
 import { hide as hideAura } from './aura-ring';
 import { collectDeepTextNodes, queryDeepAll } from './element-scan';
 import { activateSearchWithCallback } from './element-search';
-import { getLastPickedElement } from './hint-mode';
 import { revealElement } from './hover-manager';
 import { announce, showToast } from './indicator';
 import { registerKeyHandler } from './key-handler';

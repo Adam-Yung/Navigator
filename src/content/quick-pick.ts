@@ -1,9 +1,9 @@
 import { NAV_SELECTORS } from '../shared/constants';
 import { slotLabel } from '../shared/quick-pick-record';
+import { activateElement } from './activate';
 import { type ElementKey, elementKeys } from './element-key';
 import { queryAllTargets, scanVisibleElements } from './element-scan';
 import { type Box, type RankedCandidate, rankCandidates, readTraits } from './element-scoring';
-import { activateElement } from './hint-mode';
 import { deepActiveElement, isEditableActive } from './key-handler';
 import { assignSlots, type Slot, slotKeysOf } from './quick-pick-slots';
 import { commitSlots, getRecord, pinKeys, rememberSlots, setPin } from './quick-pick-store';

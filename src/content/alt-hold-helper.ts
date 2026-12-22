@@ -73,7 +73,7 @@ function buildBarHTML(): string {
     <div class="helper-row">
       <span class="helper-item"><kbd>1–0</kbd> Quick pick</span>
       <span class="helper-item"><kbd>⇧ 1–0</kbd> Pin focused</span>
-      <span class="helper-item"><kbd>${d(k.picker)}</kbd> Picker</span>
+      <span class="helper-item"><kbd>${d(k.picker)}</kbd> Lens</span>
       <span class="helper-item"><kbd>${d(k.search)}</kbd> Search</span>
       <span class="helper-item"><kbd>${d(k.tabPicker)}</kbd> Tabs</span>
       <span class="helper-item"><kbd>${d(k.quickActions)}</kbd> Actions</span>
@@ -214,7 +214,7 @@ function reportPin(outcome: PinOutcome, idx: number): void {
   else if (outcome.kind === 'unpinned') showToast(`Unpinned “${outcome.name}” from ${key}`, 1800, 'info');
   else if (outcome.kind === 'ambiguous')
     showToast(`Can't pin “${outcome.name}”: the page has several identical ones`, 2600, 'error');
-  else showToast('Focus an element first (Tab or the picker), then Alt+Shift+number to pin it', 2600, 'info');
+  else showToast('Focus an element first (Tab or the Lens), then Alt+Shift+number to pin it', 2600, 'info');
 }
 
 // Badges sit on the element's top-left corner, kept inside the viewport and nudged right when two would overlap

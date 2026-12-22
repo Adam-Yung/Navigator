@@ -1,8 +1,8 @@
-# Quick-pick end-to-end tests
+# End-to-end tests (quick-pick and the Lens)
 
-Drives a real Chromium with the unpacked extension and presses Alt+digit. Assertions are by effect: fixture pages record
+Drives a real Chromium with the unpacked extension and presses Alt+digit, or opens the Lens with Alt+F and types. Assertions are by effect: fixture pages record
 clicks and focus on `window.__events`; nothing looks inside the extension's closed shadow roots. Spec:
-`docs/decisions/quick-pick.md`.
+`docs/decisions/quick-pick.md`, `docs/features/lens.md`.
 
 ## Run
 
@@ -27,11 +27,20 @@ Each case gets a fresh profile.
 8. `#navigator-welcome` (first-run tooltip, shown on a fresh profile) is never activated. Skips if it does not appear.
 9. Reload keeps Alt+1..5 targets.
 10. Header-heavy page (12 header buttons, article with links): at least one slot lands in main.
+11. Lens: a name that becomes unique is picked without a label, including across words ("pullr").
+12. Lens: an ambiguous name plus Enter picks the first match; no typed key reaches the page.
+13. Lens: pointer-cursor div, onclick div, icon-class button and aria-label button are all reachable by name; a link under the
+    sticky header is not.
+14. Lens: a restyled checkbox is toggled through its label.
+15. Lens: an off-screen footer link does not fire by itself; Enter scrolls to it and clicks it.
+16. Lens: Enter on look-alikes takes the first in reading order; in label mode, label A hits the same target after a reload.
+17. Lens: opened from a text field, typing stays out of the field and Escape returns focus to it.
 
 ## Known limitations
 
 - Case 7 only covers the US layout; Chromium cannot switch keyboard layouts, so the German/French Option+digit rule is untested.
-- Pins (Alt+Shift+digit), toasts and badge visuals are not covered.
+- Pins (Alt+Shift+digit), toasts and badge visuals are not covered. For the Lens: actions other than Open, Shift (keep open)
+  and the per-site memory across browser restarts are not covered.
 - Playwright drops the first key events after navigation or focus flips. `lib.cjs` warms the page with Shift taps and retries a
   press only when the page never saw the Alt keydown, so a missing activation is never retried away.
 - Cases 2, 3, 9 also require a chat row in the sampled slots, so they cannot pass vacuously on header buttons alone.

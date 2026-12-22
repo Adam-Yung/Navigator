@@ -3,12 +3,15 @@
 Present reality only, short: what works, what is in progress, open blockers. History is git and `docs/decisions/`; next work is
 `docs/todo.md`. Replace a paragraph when it stops being true; do not append.
 
-**v3.2.0 (branch `feat/quick-pick-stability`, not yet merged).** Quick-pick was rebuilt: a fresh scan on every use, ranking by intent,
-identity-keyed slots that stay put, per-site pins and an instant Alt+digit chord (see `docs/features/quick-pick.md`). The same branch
-fixes a batch of key-handling and mode bugs listed in CHANGELOG.md.
+**v4.0.0 (branch `claude/practical-lovelace-pxt8u0`, not yet merged).** The zone-grid picker is replaced by the Lens: `Alt+F`, then
+type what you see (see `docs/features/lens.md`, `docs/decisions/lens.md`). It has its own target scan, name inference, matcher,
+label assignment and per-site memory under `src/content/lens/`. Quick-pick (Alt+1–0) is unchanged from v3.2.0 and shares
+activation with the Lens through `src/content/activate.ts`.
 
 **Tests.** Unit tests (vitest, jsdom) run in the commit gate (`scripts/verify.sh`). The browser tests in `tests/e2e/` run headless
-Chromium against `dist/chromium` and are run by hand; all ten cases pass on the branch.
+Chromium against `dist/chromium` and are run by hand; all seventeen cases pass on the branch (ten quick-pick, seven Lens).
 
-**Known gaps.** Quick-pick is checked live on messenger.com and a few public sites, not on Slack, Discord or Gmail. Element search
-still rescans on every keystroke. Firefox is built but was not exercised in this round.
+**Known gaps.** The Lens was checked live on its fixture page and on pypi.org, not on Gmail, Slack, Discord or GitHub with its
+styles loaded. Loose targets and the occlusion check do not reach into shadow roots or iframes. Names in scripts without spaces
+(Chinese, Japanese) match on their first character only. Text search (`Alt+/`) still rescans on every keystroke and overlaps with
+the Lens. Firefox is built but was not exercised in this round.

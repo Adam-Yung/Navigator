@@ -1,20 +1,30 @@
 # Navigator
 
-Navigate any web page with your keyboard. Alt-layer navigation with a glowing animated focus ring.
+Reach anything on a web page from the keyboard by typing what you see.
 
 <p align="center">
-  <img src="src/assets/icons/demo.gif" alt="Navigator demo — Alt-layer keyboard navigation with aura ring" width="720">
+  <img src="docs/lens.png" alt="The Lens: typing “s” lights up every target whose name starts with s, each with a one-key label" width="820">
 </p>
 
 ## Why Navigator?
 
-Keyboard-first browsing shouldn't mean fighting tab order or hunting for links. Navigator gives you an **Alt-layer** — hold Alt and press a key to scroll, pick elements, search text, or read content. Three focused modes replace every mouse interaction:
+Link-hint extensions put a random code on every link: press a key, hunt for your target, read its code, type it. The code is
+different every time, so nothing is ever learned.
 
-- **Picker** — divide-and-conquer element selection with zone hints
-- **Search** — fuzzy-find anything visible on the page
-- **Caret** — vim-style cursor for reading and copying text
+Navigator's **Lens** turns that around. Press `Alt+F` and type the first letters of the thing you are already looking at:
 
-**Zero dependencies. ~14 KB. Runs on every page.**
+- **Unique name → done.** `Alt+F` `in` opens "Insights". No label to read.
+- **Several matches → one more key.** Each match gets a one-key label next to it, and that key is never a letter that
+  could continue a name, so typing and picking never get mixed up.
+- **Same keys tomorrow.** The Lens remembers, per site, which target you chose for what you typed and which label it had.
+- **Everything is a target.** Icon buttons get a name from their accessible label or their markup. Clickable `div`s and
+  restyled checkboxes count. Links hidden under a sticky header do not.
+- **The whole page, not just the screen.** A footer link is one name away; Enter scrolls to it and opens it.
+
+Around the Lens sits an always-on **Alt layer**: scrolling, numbered quick-picks, tabs, marks, text search and a caret mode,
+all without leaving the page's own shortcuts.
+
+**Zero dependencies. Runs on every page. Nothing leaves your browser.**
 
 ## Quick Start
 
@@ -31,7 +41,8 @@ Then load `dist/chromium` as an unpacked extension (Chrome/Edge/Brave) or `dist/
 
 | Combo | Action |
 |-------|--------|
-| `Alt+F` | Element Picker |
+| `Alt+F` | Lens: pick anything by typing what you see |
+| `Alt+Shift+F` | Lens, opening in a new tab |
 | `Alt+/` | Text Search |
 | `Alt+V` | Caret / Visual mode |
 | `Alt+T` | Tab Picker |
@@ -54,17 +65,28 @@ Then load `dist/chromium` as an unpacked extension (Chrome/Edge/Brave) or `dist/
 | `Alt+Shift+1`–`0` | Pin the focused element to that number on this site (again to unpin) |
 | `Ctrl+Alt+A` | Toggle extension on / off |
 
-### Picker Mode (`Alt+F`)
+### The Lens (`Alt+F`)
 
-1. Screen divides into a **3×2 grid** — zones `A` `S` `D` `F` `G` `H`
-2. Press a zone key → that zone spotlights (rest of page dims/blurs)
-3. Hint labels appear on interactive elements within the zone
-4. Type label characters to narrow and select
-5. Numbers `1-9` directly select top elements by priority
-6. `Shift+letter` multi-selects, `Enter` batch-activates
-7. `Shift+Enter` opens links in a new tab
+| Key | What it does |
+|-----|--------------|
+| letters, digits | Type the name: `pu`, `pullr` and `pr` all reach "Pull requests" |
+| a label | Pick that match (labels appear as soon as you have typed one letter) |
+| `Enter` | Pick the highlighted match; arrows move the highlight |
+| `Shift` + label / `Shift+Enter` | Pick and keep the Lens open: several links into background tabs, several checkboxes |
+| `Tab` | Change the action: Open → New tab → Copy → Hover |
+| `Space` (before typing) | Label every target on screen at once, classic-hints style; again to go back |
+| `Backspace` | Take back one letter |
+| `Esc` | Close; focus returns to where it was |
 
-Modal-aware: if a dialog or popover is already open, the zone phase is skipped and hints appear directly inside it.
+- `Alt+Shift+F` opens the Lens with New tab already selected.
+- Two or more typed letters that leave a single match on screen pick it right away. Keys you were still typing are
+  swallowed for a moment, so finishing the word does not type into the page. This can be turned off.
+- Targets the page does not name in text (icon buttons, image links) show their name in a small caption.
+- Matches outside the viewport are listed under "Elsewhere on this page" and are only picked by `Enter` or their label.
+- `Alt+J`/`K` still scroll while the Lens is open; it follows the page.
+- If a dialog is open, the Lens only sees the dialog.
+
+How it is built: `docs/features/lens.md`. Why: `docs/decisions/lens.md`.
 
 ### Search Mode (`Alt+/`)
 
@@ -93,7 +115,7 @@ Traverses Shadow DOM boundaries for full coverage.
 
 ## How It Works
 
-Navigator runs as a lightweight content script injected into every page. When you press an Alt-layer shortcut, a **mode arbiter** routes the key to the correct handler — picker, search, caret, or scroll engine — ensuring only one mode is active at a time.
+Navigator runs as a lightweight content script injected into every page. When you press an Alt-layer shortcut, a **mode arbiter** routes the key to the correct handler — Lens, search, caret, or scroll engine — ensuring only one mode is active at a time.
 
 The **Aura Ring** — a glowing purple border — wraps the currently targeted element. It animates smoothly between targets, breathes subtly when idle, leaves a ghost trail on departure, and adapts its border-radius to the element shape. Intensity is configurable: *subtle*, *normal*, or *vibrant*.
 
@@ -103,7 +125,7 @@ Hold `Alt` for 200 ms to see numbered badges on up to ten elements and a helper 
 
 - **What gets a number:** search fields first, then text fields, then repeated list rows (chats, mails, channels), then content links, navigation links and buttons. A row's own small controls (the "…" menu, mute, close) never take a number.
 - **Numbers stay put:** an element keeps its number while it is on screen, even when the page re-renders, reorders a list or adds something above it, and after a reload. When most of the screen changes (you scrolled or navigated), numbers are reassigned from the top.
-- **Pins:** focus an element (Tab, or pick it with `Alt+F`) and press `Alt+Shift+N` to give it number N on this site for good. A pinned element that is off screen is scrolled to and activated. Pins are listed, and can be removed, on the Options page.
+- **Pins:** focus an element (Tab, or pick it with the Lens) and press `Alt+Shift+N` to give it number N on this site for good. A pinned element that is off screen is scrolled to and activated. Pins are listed, and can be removed, on the Options page.
 - **Typing:** on macOS layouts where Option+digit types a character such as `[` or `{` (German, French…), that character still goes into text fields.
 
 <p align="center">
@@ -115,6 +137,7 @@ Hold `Alt` for 200 ms to see numbered badges on up to ten elements and a helper 
 Right-click the extension icon and select **Options** to configure:
 
 - **Keybindings** — fully remappable; click a field and press your desired combo
+- **Lens** — automatic pick on a unique match, opening with labels on everything, label characters, forgetting what it learned
 - **Aura intensity** — Subtle, Normal, or Vibrant glow
 - **Scroll behavior** — momentum scrolling with focus-first target resolution
 - **Disabled sites** — URL patterns where Navigator won't activate
@@ -140,13 +163,15 @@ npm run test:e2e   # Browser tests against dist/chromium (see tests/e2e/README.m
 ## Architecture
 
 ```
-Content Script (~14 KB)         Background              Options Page
+Content Script                  Background              Options Page
 ├── Mode Arbiter                ├── Command Router       ├── Keybinding Recorder
 ├── Key Router (Alt-layer)      └── Storage Init         ├── Live Preview
-├── Picker Engine                                        └── Settings UI
-│   ├── Zone Grid (3×2)
-│   ├── Hint Renderer
-│   └── Multi-Select Handler
+├── Lens                                                 └── Settings UI
+│   ├── Targets (scan, loose clickables, occlusion)
+│   ├── Names (text, accessible name, inferred)
+│   ├── Matcher (prefixes, initials, next letters)
+│   ├── Labels (never a next letter, remembered)
+│   └── Site memory (hashed, local)
 ├── Search Engine
 │   ├── Fuzzy Matcher
 │   └── Scope Filters

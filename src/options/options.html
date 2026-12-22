@@ -22,8 +22,12 @@
       <details class="keybind-section" open>
         <summary>Picking &amp; Search</summary>
         <div class="field">
-          <label>Element Picker</label>
+          <label>Lens (pick anything)</label>
           <button class="keybind-btn" data-key="picker"><span class="keycaps"></span></button>
+        </div>
+        <div class="field">
+          <label>Lens, open in new tab</label>
+          <button class="keybind-btn" data-key="pickerNewTab"><span class="keycaps"></span></button>
         </div>
         <div class="field">
           <label>Tab Picker</label>
@@ -216,14 +220,27 @@
         <label for="use-physical-keys">Use physical key positions (for Dvorak/Colemak)</label>
         <input type="checkbox" id="use-physical-keys">
       </div>
+    </section>
+
+    <section class="card">
+      <h2>Lens</h2>
+      <p class="field-desc">Press the Lens key, then type what you see. Letters that continue a name narrow the matches; any other letter is a label and picks.</p>
       <div class="field">
-        <label for="colorful-hints">Colorful hint labels (multi-color for disambiguation)</label>
-        <input type="checkbox" id="colorful-hints">
+        <label for="lens-auto-activate">Pick automatically when two or more typed letters leave one match</label>
+        <input type="checkbox" id="lens-auto-activate">
+      </div>
+      <div class="field">
+        <label for="lens-labels-first">Open with a label on every target (classic hints); Space switches to typing</label>
+        <input type="checkbox" id="lens-labels-first">
       </div>
       <div class="field field-stacked">
-        <label for="hint-chars">Hint Characters</label>
+        <label for="hint-chars">Label characters</label>
         <input type="text" id="hint-chars" class="hint-chars-input" placeholder="a s d f g h j k l q w e r t y u i o p z x c v b n m" spellcheck="false">
-        <p class="field-desc">Characters used for picker hint labels, in priority order. Min 6 unique characters.</p>
+        <p class="field-desc">Keys used for labels, best first. Min 6 unique characters.</p>
+      </div>
+      <p class="field-desc">The Lens remembers, per site, which targets you pick and with which label, so the same keys keep working. Only hashes are stored, on this device.</p>
+      <div class="pins-actions">
+        <button class="btn btn-danger" id="btn-clear-lens">Forget what the Lens learned</button>
       </div>
     </section>
 

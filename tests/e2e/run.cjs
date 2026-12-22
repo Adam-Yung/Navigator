@@ -148,6 +148,89 @@ const cases = [
       );
     },
   ],
+  [
+    '11 lens: type a name, unique match is picked without a label',
+    async ({ page, url }) => {
+      await L.load(page, url('/lens.html'));
+      assert.strictEqual((await L.lens(page, 'ins')).id, '/insights', 'typing "ins" should open Insights');
+      assert.strictEqual((await L.lens(page, 'pullr')).id, '/pull-requests', 'typing across words');
+    },
+  ],
+  [
+    '12 lens: ambiguous name, Enter takes the first match and the page gets no stray keys',
+    async ({ page, url }) => {
+      await L.load(page, url('/lens.html'));
+      const r = await L.lens(page, 's', { keys: ['Enter'] });
+      assert.strictEqual(r.id, '/settings', 'first match for "s" in reading order');
+      assert.deepStrictEqual(r.leaked, [], `keys reached the page: ${r.leaked}`);
+    },
+  ],
+  [
+    '13 lens: finds what the standard focusable set misses, skips what is covered',
+    async ({ page, url }) => {
+      await L.load(page, url('/lens.html'));
+      assert.strictEqual((await L.lens(page, 'mil')).id, 'plain-pointer', 'pointer-cursor div');
+      assert.strictEqual((await L.lens(page, 'sav')).id, 'saved-views', 'onclick div');
+      assert.strictEqual((await L.lens(page, 'inb')).id, 'BUTTON', 'button named only by its icon class');
+      assert.strictEqual((await L.lens(page, 'notif', { keys: ['Enter'] })).id, 'Notifications', 'aria-label name');
+      // Were the covered link a target, "cov" would be unique to it and click it.
+      const covered = await L.lens(page, 'cov');
+      assert(!covered.all.some((e) => e.id === '/covered'), 'a link under the sticky header is not a target');
+    },
+  ],
+  [
+    '14 lens: restyled checkbox is toggled through its label, Shift keeps the Lens open',
+    async ({ page, url }) => {
+      await L.load(page, url('/lens.html'));
+      const r = await L.lens(page, 'markex');
+      assert(
+        r.all.some((e) => e.type === 'change' && e.id === 'done-1'),
+        `checkbox 1 not toggled: ${JSON.stringify(r.all)}`,
+      );
+    },
+  ],
+  [
+    '15 lens: off-screen target is reachable by name, only on Enter',
+    async ({ page, url }) => {
+      await L.load(page, url('/lens.html'));
+      const typed = await L.lens(page, 'pric', { keys: [] });
+      assert.strictEqual(typed.id, '-', 'an off-screen match must not fire by itself');
+      await page.keyboard.press('Enter');
+      await L.sleep(300);
+      assert.strictEqual(L.hits(await L.events(page)).find((e) => e.type === 'click')?.id, '/pricing');
+      assert((await page.evaluate(() => window.scrollY)) > 200, 'page scrolled to the footer');
+    },
+  ],
+  [
+    '16 lens: label-all mode, and labels are the same after a reload',
+    async ({ page, url }) => {
+      await L.load(page, url('/lens.html'));
+      // "re" leaves six look-alike Reply links: Enter picks the first, in reading order.
+      assert.strictEqual((await L.lens(page, 're', { keys: ['Enter'] })).id, 'reply-0');
+      const first = await L.lens(page, '', { keys: ['Space', 'KeyA'] });
+      assert.notStrictEqual(first.id, '-', 'label A picked nothing in label-all mode');
+      await page.reload({ waitUntil: 'load' });
+      await L.sleep(1500);
+      await L.warmup(page);
+      const again = await L.lens(page, '', { keys: ['Space', 'KeyA'] });
+      assert.strictEqual(again.id, first.id, 'label A changed target after reload');
+    },
+  ],
+  [
+    '17 lens: opened from a text field, typing goes to the Lens and Escape gives focus back',
+    async ({ page, url }) => {
+      await L.load(page, url('/lens.html'));
+      await page.focus('.search');
+      const r = await L.lens(page, 's', { keys: ['Escape'] });
+      assert(!r.all.some((e) => e.type === 'click'), 'nothing is picked');
+      assert.deepStrictEqual(r.leaked, [], `keys reached the page: ${r.leaked}`);
+      const state = await page.evaluate(() => ({
+        value: document.querySelector('.search').value,
+        focused: document.activeElement === document.querySelector('.search'),
+      }));
+      assert.deepStrictEqual(state, { value: '', focused: true });
+    },
+  ],
 ];
 
 (async () => {

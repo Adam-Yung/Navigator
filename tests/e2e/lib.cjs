@@ -120,4 +120,49 @@ async function press(page, n, { holdMs = 350, shift = false } = {}) {
   return { id: first ? first.id : '-', all: evs };
 }
 
-module.exports = { loadPlaywright, checkBuild, startServer, launch, load, press, events, hits, sleep, key, ROOT, EXT };
+// Opens the Lens (Alt+F), types `text`, then presses `keys`. Returns the activated element's id ('-' if
+// none), every recorded event, and the character keys the page itself saw while the Lens was open.
+async function lens(page, text, { keys = [] } = {}) {
+  await page.evaluate(() => {
+    window.__events.length = 0;
+    window.__keys.length = 0;
+  });
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await page.keyboard.down('Alt');
+    await page.keyboard.press('KeyF');
+    await page.keyboard.up('Alt');
+    await sleep(250);
+    if (await page.evaluate(() => window.__keys.includes('Alt'))) break;
+  }
+  for (const ch of text) {
+    await page.keyboard.press(ch);
+    await sleep(40);
+  }
+  for (const k of keys) {
+    await page.keyboard.press(k);
+    await sleep(60);
+  }
+  await sleep(350);
+  const evs = await events(page);
+  const h = hits(evs);
+  const first = h.find((e) => e.type === 'click') || h.find((e) => e.type === 'change') || h[0];
+  const leaked = await page.evaluate(() => (window.__leaks || []).splice(0));
+  return { id: first ? first.id : '-', all: evs, leaked };
+}
+
+module.exports = {
+  lens,
+  warmup: warm,
+  loadPlaywright,
+  checkBuild,
+  startServer,
+  launch,
+  load,
+  press,
+  events,
+  hits,
+  sleep,
+  key,
+  ROOT,
+  EXT,
+};

@@ -2,6 +2,7 @@ import type { Keybindings, Settings } from './types';
 
 export const DEFAULT_KEYBINDINGS: Keybindings = {
   picker: 'Alt+KeyF',
+  pickerNewTab: 'Alt+Shift+KeyF',
   tabPicker: 'Alt+KeyT',
   search: 'Alt+Slash',
   scrollDown: 'Alt+KeyJ',
@@ -40,8 +41,12 @@ export const DEFAULT_SETTINGS: Settings = {
   scrollDecelFactor: 0.9,
   usePhysicalKeys: false,
   hintChars: 'asdfghjklqwertyuiopzxcvbnm',
-  colorfulHints: true,
+  lensAutoActivate: true,
+  lensStartMode: 'type',
 };
+
+// storage.local key prefix of the Lens's per-site memory (content/lens/memory.ts writes, the options page clears).
+export const LENS_PREFIX = 'lens:';
 
 export const NAV_SELECTORS = [
   'a[href]',
