@@ -1,0 +1,49 @@
+tests/scroll-motion.test.ts
+  s_75890ad40794cd::t_35d079c5346ec0 1-66,80-87
+  s_75890ad40794cd::t_d85cfc967a109e 67-79
+src/content/scroll-engine.ts
+  s_75890ad40794cd::t_9c4eec41de695d 3,126-127
+  s_75890ad40794cd::t_d85cfc967a109e 168
+  s_75890ad40794cd::t_35d079c5346ec0 133
+  s_75890ad40794cd::t_ecf594ab98f864 6,13-19,34-38,129,131,134-141,145-147,149-159,161-163,169,179,192,196-199,201-202,207-209
+  s_75890ad40794cd::t_d2376940a7aad0 132
+docs/decisions/scroll.md
+  s_75890ad40794cd::t_876ca0d2e440ad 1-17
+src/content/scroll-motion.ts
+  s_75890ad40794cd::t_d85cfc967a109e 29-33,37,43
+  s_75890ad40794cd::t_ecf594ab98f864 1-28,34-36,38-42,44-51
+docs/features/scroll.md
+  s_75890ad40794cd::t_d85cfc967a109e 6,9-10,22
+  s_75890ad40794cd::t_9c4eec41de695d 11,24
+  s_75890ad40794cd::t_876ca0d2e440ad 1-5,7-8,12-21,23,25
+docs/status.md
+  s_75890ad40794cd::t_876ca0d2e440ad 6,9-10,18
+docs/features/quick-pick.md
+  s_75890ad40794cd::t_7a91b77d741c9c 3,37
+  s_75890ad40794cd::t_9c4eec41de695d 13
+tests/scroll-hides-badges.test.ts
+  s_75890ad40794cd::t_9c4eec41de695d 1-65
+docs/README.md
+  s_75890ad40794cd::t_876ca0d2e440ad 16
+README.md
+  s_75890ad40794cd::t_876ca0d2e440ad 50
+tests/scroll-engine-keys.test.ts
+  s_75890ad40794cd::t_35d079c5346ec0 1-24,30-54,56-68,70-93,95-96
+  s_75890ad40794cd::t_d85cfc967a109e 25-29,55,69,94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "f139fba1cda32ed1ad48141f23295e6052ccf510",
+  "prompts": {},
+  "sessions": {
+    "s_75890ad40794cd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f243e32c-1670-4e3a-b6b1-9e4f4e320b16",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Adam Yung <adyung@paloaltonetworks.com>"
+    }
+  }
+}
