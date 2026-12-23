@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_ed7a3cec98c451::t_c1a4f8c4415b09 6
+docs/status.md
+  s_ed7a3cec98c451::t_353f27fdab7a3f 6
+manifests/v2.json
+  s_ed7a3cec98c451::t_7f0eb72fa615d1 4
+manifests/v3.json
+  s_ed7a3cec98c451::t_69fe583e7a4fc5 4
+package.json
+  s_ed7a3cec98c451::t_55b2ba44b8fd44 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "c873aefbd831d1eadce30e6448fd52f6a090e4b8",
+  "prompts": {},
+  "sessions": {
+    "s_ed7a3cec98c451": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6d7524b5-dddd-4f62-b700-34acecec9764",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Adam Yung <adyung@paloaltonetworks.com>"
+    }
+  }
+}
