@@ -3,6 +3,12 @@
 All notable changes to the Navigator browser extension are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- New logo: a yellow keycap, like the labels the Lens puts on a page. The 16 and 32 px icons have their own drawing, so they stay sharp in the toolbar.
+
 ## [v4.1.0 → v4.1.1] — December 22, 2026
 
 ### Changed

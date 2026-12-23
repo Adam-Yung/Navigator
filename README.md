@@ -1,4 +1,9 @@
-# Navigator
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/navigator-wordmark-on-dark.svg">
+    <img src="docs/logo/navigator-wordmark-on-light.svg" alt="Navigator" width="360">
+  </picture>
+</h1>
 
 Reach anything on a web page from the keyboard by typing what you see.
 

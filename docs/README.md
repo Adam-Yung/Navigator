@@ -7,6 +7,7 @@
 | `docs/todo.md` | Next work, in order |
 | `docs/decisions/` | One file per topic, append-only, dated entries |
 | `docs/features/` | One page per feature as it exists now, with a `Verified · Sources` header |
+| `docs/logo/` | SVG sources of the extension icons: `-small` for 16 and 32 px, `navigator-icon.svg` for 48 and 128 px; and the README wordmarks |
 | `docs/ROADMAP.md` | Older improvement backlog (partly stale, see `docs/todo.md`) |
 | `docs/PICKER_DESIGN_REPORT.md` | Design study behind the old zone picker (removed in v4.0.0; kept for history) |
 
