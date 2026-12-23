@@ -3,6 +3,17 @@
 All notable changes to the Navigator browser extension are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v4.1.0 → v4.1.1] — December 22, 2026
+
+### Changed
+
+- The Tab Picker (`Alt+T`) is given only what it shows: each tab's title, address, icon and state. The background script used to pass on everything the browser knows about a tab.
+
+### Fixed
+
+- The README and the 4.0.0 notes said `Shift` + label always opens links in background tabs. It does so with the New tab action (`Alt+Shift+F`), and the name is typed again for each pick.
+- The README said nothing leaves the browser. There is no tracking and no server, but settings do sync through the user's own browser account.
+
 ## [v4.0.0 → v4.1.0] — December 22, 2026
 
 ### Changed
@@ -22,7 +33,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Matching accepts prefixes across words and initials: `pu`, `pullr` and `pr` all reach "Pull requests"; `req` reaches it through its second word.
 - Labels are never a letter that could continue a matching name, so a key press is never ambiguous. Best-ranked matches get one key, the overflow two.
 - Labels sit to the left of their target, level with it, instead of on top of the text or the line above.
-- `Shift` with a label or `Enter` picks and keeps the Lens open (links go to background tabs). This replaces multi-select and batch activation.
+- `Shift` with a label or `Enter` picks and keeps the Lens open for the next name (with the New tab action, links go to background tabs). This replaces multi-select and batch activation.
 - `Alt+.` (repeat) finds the last target by identity, so it still works after the page re-rendered.
 - The Lens follows the page when it scrolls instead of closing; `Alt+J`/`K` scroll with it open.
 
