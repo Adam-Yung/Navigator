@@ -32,12 +32,18 @@ api.runtime.onInstalled.addListener(async (details: any) => {
   }
 });
 
+// Title, url and icon are what the "tabs" permission is for. They are read here, by name, so a store reviewer sees the use
+// next to the query, and so a page's content script gets nothing else about the user's tabs.
+function describeTab({ id, title, url, favIconUrl, active, pinned, audible }: any) {
+  return { id, title, url, favIconUrl, active, pinned, audible };
+}
+
 api.runtime.onMessage.addListener((message: any, sender: any, sendResponse: any) => {
   if (message.type === 'get-tabs') {
     api.tabs
       .query({ currentWindow: true })
       .then((tabs: any[]) => {
-        sendResponse({ tabs: tabs || [] });
+        sendResponse({ tabs: (tabs || []).map(describeTab) });
       })
       .catch(() => {
         sendResponse({ tabs: [] });
