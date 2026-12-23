@@ -24,7 +24,8 @@ Navigator's **Lens** turns that around. Press `Alt+F` and type the first letters
 Around the Lens sits an always-on **Alt layer**: scrolling, numbered quick-picks, tabs, marks, text search and a caret mode,
 all without leaving the page's own shortcuts.
 
-**Zero dependencies. Runs on every page. Nothing leaves your browser.**
+**Zero dependencies. Runs on every page. No tracking, no servers.** Settings sync only through your own
+browser account, if you use one.
 
 ## Quick Start
 
@@ -72,13 +73,14 @@ Then load `dist/chromium` as an unpacked extension (Chrome/Edge/Brave) or `dist/
 | letters, digits | Type the name: `pu`, `pullr` and `pr` all reach "Pull requests" |
 | a label | Pick that match (labels appear as soon as you have typed one letter) |
 | `Enter` | Pick the highlighted match; arrows move the highlight |
-| `Shift` + label / `Shift+Enter` | Pick and keep the Lens open: several links into background tabs, several checkboxes |
+| `Shift` + label / `Shift+Enter` | Pick and keep the Lens open for another name, for example to tick several checkboxes. With the action New tab, links open in background tabs |
 | `Tab` | Change the action: Open → New tab → Copy → Hover |
 | `Space` (before typing) | Label every target on screen at once, classic-hints style; again to go back |
 | `Backspace` | Take back one letter |
 | `Esc` | Close; focus returns to where it was |
 
-- `Alt+Shift+F` opens the Lens with New tab already selected.
+- `Alt+Shift+F` opens the Lens with New tab already selected. To open several links in background tabs: `Alt+Shift+F`, then
+  type a name and press `Shift` + label for each one. The typed name clears after every pick.
 - Two or more typed letters that leave a single match on screen pick it right away. Keys you were still typing are
   swallowed for a moment, so finishing the word does not type into the page. This can be turned off.
 - Targets the page does not name in text (icon buttons, image links) show their name in a small caption.
