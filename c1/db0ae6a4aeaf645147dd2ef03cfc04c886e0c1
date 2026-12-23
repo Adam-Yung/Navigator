@@ -1,0 +1,19 @@
+README.md
+  s_75890ad40794cd::t_71d0dc3716c09f 27-28,76,82-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "c1db0ae6a4aeaf645147dd2ef03cfc04c886e0c1",
+  "prompts": {},
+  "sessions": {
+    "s_75890ad40794cd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f243e32c-1670-4e3a-b6b1-9e4f4e320b16",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Adam Yung <adyung@paloaltonetworks.com>"
+    }
+  }
+}
