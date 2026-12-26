@@ -44,6 +44,7 @@ export function initAltHoldHelper(initialSettings: Settings): void {
 
 export function updateAltHoldSettings(newSettings: Settings): void {
   settings = newSettings;
+  if (!settings.quickPick) cancelAltHoldTimer();
   if (bar) bar.innerHTML = buildBarHTML();
 }
 
@@ -69,10 +70,13 @@ function buildBarHTML(): string {
   if (!settings) return '';
   const k = settings.keybindings;
   const d = comboToDisplayKey;
+  const quickPick = settings.quickPick
+    ? `<span class="helper-item"><kbd>1–0</kbd> Quick pick</span>
+      <span class="helper-item"><kbd>⇧ 1–0</kbd> Pin focused</span>`
+    : '';
   return `
     <div class="helper-row">
-      <span class="helper-item"><kbd>1–0</kbd> Quick pick</span>
-      <span class="helper-item"><kbd>⇧ 1–0</kbd> Pin focused</span>
+      ${quickPick}
       <span class="helper-item"><kbd>${d(k.picker)}</kbd> Lens</span>
       <span class="helper-item"><kbd>${d(k.search)}</kbd> Search</span>
       <span class="helper-item"><kbd>${d(k.tabPicker)}</kbd> Tabs</span>
@@ -138,7 +142,8 @@ function handleKeydown(e: KeyboardEvent): boolean {
     if (settings?.showAltHelper && !holdTimer && !visible) armHold(settings.altHelperDelay, true);
     return false;
   }
-  const idx = quickPickIndex(e);
+  // Switched off, Alt+digit is like any other key we do not own: the browser gets it (Firefox on Linux switches tabs).
+  const idx = settings?.quickPick ? quickPickIndex(e) : -1;
   if (idx < 0 || yieldsToTyping(e, isTextEntry(deepActiveElement() as HTMLElement | null))) {
     cancelAltHoldTimer();
     return false;
@@ -237,7 +242,7 @@ export function placeBadges(
 }
 
 function showBadges(): void {
-  if (!badgesContainer) return;
+  if (!badgesContainer || !settings?.quickPick) return;
   removeBadges();
   snapshot = computeQuickPick();
   const shown = snapshot.slots

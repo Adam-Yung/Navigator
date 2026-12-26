@@ -231,6 +231,37 @@ const cases = [
       assert.deepStrictEqual(state, { value: '', focused: true });
     },
   ],
+  [
+    '18 quick-pick off: Alt+digit reaches the page and picks nothing, back on it picks again',
+    async ({ page, ctx, url }) => {
+      const worker = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'));
+      const options = await ctx.newPage();
+      const setQuickPick = async (on) => {
+        await options.goto(worker.url().replace('background.js', 'options.html'));
+        await options.setChecked('#quick-pick', on);
+        await L.sleep(300);
+        await options.reload();
+        assert.strictEqual(await options.isChecked('#quick-pick'), on, 'the option was not saved');
+        await page.bringToFront();
+        await L.warmup(page);
+      };
+      await L.load(page, url('/chatlist.html'));
+      await page.evaluate(() => {
+        window.__digits = [];
+        window.addEventListener('keydown', (e) => {
+          if (/^Digit/.test(e.code)) window.__digits.push(e.defaultPrevented);
+        });
+      });
+      const digits = () => page.evaluate(() => window.__digits.splice(0));
+      assert.notStrictEqual((await L.press(page, 3)).id, '-', 'on by default: Alt+3 activated nothing');
+      assert.deepStrictEqual(await digits(), [], 'on by default: the page saw Alt+3');
+      await setQuickPick(false);
+      assert.strictEqual((await L.press(page, 3)).id, '-', 'off: Alt+3 activated something');
+      assert.deepStrictEqual(await digits(), [false], 'off: Alt+3 was swallowed or default-prevented');
+      await setQuickPick(true);
+      assert.notStrictEqual((await L.press(page, 3)).id, '-', 'back on: Alt+3 activated nothing');
+    },
+  ],
 ];
 
 (async () => {

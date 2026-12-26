@@ -10,7 +10,7 @@ activation with the Lens through `src/content/activate.ts`. Alt+J/K scrolling bu
 (`docs/features/scroll.md`).
 
 **Tests.** Unit tests (vitest, jsdom) run in the commit gate (`scripts/verify.sh`). The browser tests in `tests/e2e/` run headless
-Chromium against `dist/chromium` and are run by hand; all seventeen cases pass on the branch (ten quick-pick, seven Lens).
+Chromium against `dist/chromium` and are run by hand; all eighteen cases pass (eleven quick-pick, seven Lens).
 
 **Known gaps.** The Lens was checked live on its fixture page and on pypi.org, not on Gmail, Slack, Discord or GitHub with its
 styles loaded. Loose targets and the occlusion check do not reach into shadow roots or iframes. Names in scripts without spaces

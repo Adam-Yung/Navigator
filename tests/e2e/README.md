@@ -35,6 +35,7 @@ Each case gets a fresh profile.
 15. Lens: an off-screen footer link does not fire by itself; Enter scrolls to it and clicks it.
 16. Lens: Enter on look-alikes takes the first in reading order; in label mode, label A hits the same target after a reload.
 17. Lens: opened from a text field, typing stays out of the field and Escape returns focus to it.
+18. Quick-pick switched off on the Options page: Alt+3 reaches the page unprevented and picks nothing; switched on, it picks again.
 
 ## Known limitations
 

@@ -219,10 +219,14 @@ function getContent(s: Settings): string {
             <div class="key-row">
               ${keyWithHint(comboToDisplayKey(s.keybindings.quickActions), 'Quick actions', 'wide')}
             </div>
-            <div class="key-row">
+            ${
+              s.quickPick
+                ? `<div class="key-row">
               ${keyWithHint('1–0', 'Quick pick', 'wide')}
               ${keyWithHint('Shift+1–0', 'Pin / unpin', 'wide')}
-            </div>
+            </div>`
+                : ''
+            }
           </div>
         </div>
 

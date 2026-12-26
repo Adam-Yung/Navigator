@@ -3,6 +3,12 @@
 All notable changes to the Navigator browser extension are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- An option to turn quick-pick off, so `Alt+1`–`0` goes to the browser (Firefox on Linux uses it to switch tabs). On by default as before ([#2](https://github.com/Adam-Yung/Navigator/issues/2)).
+
 ## [v4.1.1 → v4.1.2] — December 23, 2026
 
 ### Changed

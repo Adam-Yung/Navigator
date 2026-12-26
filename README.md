@@ -134,6 +134,7 @@ Hold `Alt` for 200 ms to see numbered badges on up to ten elements and a helper 
 - **Numbers stay put:** an element keeps its number while it is on screen, even when the page re-renders, reorders a list or adds something above it, and after a reload. When most of the screen changes (you scrolled or navigated), numbers are reassigned from the top.
 - **Pins:** focus an element (Tab, or pick it with the Lens) and press `Alt+Shift+N` to give it number N on this site for good. A pinned element that is off screen is scrolled to and activated. Pins are listed, and can be removed, on the Options page.
 - **Typing:** on macOS layouts where Option+digit types a character such as `[` or `{` (German, French…), that character still goes into text fields.
+- **Turning it off:** if you use `Alt`+number for something else, such as switching tabs in Firefox on Linux, turn quick-pick off on the Options page. The browser then gets those keys and no numbers are shown.
 
 <p align="center">
   <img src="src/assets/icons/screenshot.png" alt="Navigator settings page" width="480">
@@ -148,7 +149,7 @@ Right-click the extension icon and select **Options** to configure:
 - **Aura intensity** — Subtle, Normal, or Vibrant glow
 - **Scroll behavior** — momentum scrolling with focus-first target resolution
 - **Disabled sites** — URL patterns where Navigator won't activate
-- **Quick-pick pins** — see and remove the pins you set with `Alt+Shift+N`
+- **Quick-pick** — turn `Alt+1`–`0` off to leave those keys to the browser; see and remove the pins you set with `Alt+Shift+N`
 
 ## Browser Support
 

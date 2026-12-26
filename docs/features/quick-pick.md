@@ -1,6 +1,6 @@
 # Quick-pick (Alt+1–9, Alt+0)
 
-> Verified: 2026-12-22 15:31 · Sources: `src/content/quick-pick.ts`, `src/content/quick-pick-slots.ts`, `src/content/quick-pick-store.ts`, `src/content/element-scoring.ts`, `src/content/element-key.ts`, `src/content/element-scan.ts`, `src/content/alt-hold-helper.ts`, `src/shared/quick-pick-record.ts`
+> Verified: 2026-12-26 15:38 · Sources: `src/content/quick-pick.ts`, `src/content/quick-pick-slots.ts`, `src/content/quick-pick-store.ts`, `src/content/element-scoring.ts`, `src/content/element-key.ts`, `src/content/element-scan.ts`, `src/content/alt-hold-helper.ts`, `src/shared/quick-pick-record.ts`
 
 The user-facing behavior is described in README.md (Quick-pick section). Why it works this way is recorded in
 `docs/decisions/quick-pick.md`. This page explains how it is built.
@@ -11,6 +11,8 @@ The user-facing behavior is described in README.md (Quick-pick section). Why it 
    - Alt+digit (by `e.code`) activates a slot whether or not the badges are visible.
    - Alt+Shift+digit toggles a pin.
    - A scroll key hides the badges at once, because they mark places on the screen (`docs/features/scroll.md`).
+   - With the `quickPick` setting off, none of these digit keys are handled or suppressed, so the browser gets them. Holding Alt
+     then shows only the helper bar.
    - After a pick, the badges come back by themselves while Alt is still held.
 2. **Scan.** `scanVisibleElements()` in `element-scan.ts` returns on-screen targets: light DOM, open shadow roots and same-origin
    iframes.
@@ -53,6 +55,7 @@ The user-facing behavior is described in README.md (Quick-pick section). Why it 
 - Pin changes made in other tabs or on the options page are picked up through `storage.onChanged`.
 
 ## Tests
+- `tests/quick-pick-off.test.ts` covers the `quickPick` setting being off.
 - `tests/quick-pick.test.ts` covers ranking, keys, slot stability, pins, record normalization and key mapping.
 - `tests/e2e/` runs the built extension in Chromium against fixture pages. It covers a chat list, a SPA re-render, insertion, a
   reorder, quirks mode, the fast chord, text fields, the extension's own UI, a reload and a header-heavy page. See

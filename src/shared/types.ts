@@ -39,6 +39,7 @@ export interface Settings {
   animDuration: number;
   auraIntensity: 'subtle' | 'normal' | 'vibrant';
   disabledSites: string[];
+  quickPick: boolean;
   showAltHelper: boolean;
   altHelperDelay: number;
   scrollBaseVelocity: number;

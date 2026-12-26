@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   animDuration: 200,
   auraIntensity: 'normal',
   disabledSites: [],
+  quickPick: true,
   showAltHelper: true,
   altHelperDelay: 200,
   scrollBaseVelocity: 12,
