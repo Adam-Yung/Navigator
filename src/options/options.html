@@ -189,6 +189,10 @@
         <input type="checkbox" id="show-alt-helper" checked>
       </div>
       <div class="field">
+        <label for="quick-pick-enabled">Enable Quick-pick shortcuts (Alt+number / Alt+Shift+number)</label>
+        <input type="checkbox" id="quick-pick-enabled" checked>
+      </div>
+      <div class="field">
         <label for="alt-helper-delay">Alt-hold delay</label>
         <div class="slider-group">
           <input type="range" id="alt-helper-delay" min="100" max="500" step="50" value="200" aria-describedby="alt-helper-delay-val">
@@ -246,7 +250,7 @@
 
     <section class="card">
       <h2>Quick-pick pins</h2>
-      <p class="field-desc">Hold Alt to see numbers. Alt+Shift+number pins the focused element to that number on the current site.</p>
+      <p class="field-desc">When Quick-pick shortcuts are enabled, hold Alt to see numbers. Alt+Shift+number pins the focused element to that number on the current site.</p>
       <div id="pins-list"></div>
       <p class="field-desc" id="pins-empty" hidden>No pins yet.</p>
       <div class="pins-actions">

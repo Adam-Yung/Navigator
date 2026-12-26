@@ -40,6 +40,7 @@ export interface Settings {
   auraIntensity: 'subtle' | 'normal' | 'vibrant';
   disabledSites: string[];
   showAltHelper: boolean;
+  quickPickEnabled: boolean;
   altHelperDelay: number;
   scrollBaseVelocity: number;
   scrollMaxVelocity: number;

@@ -43,6 +43,7 @@ export function initAltHoldHelper(initialSettings: Settings): void {
 }
 
 export function updateAltHoldSettings(newSettings: Settings): void {
+  if (settings?.quickPickEnabled !== newSettings.quickPickEnabled) cancelAltHoldTimer();
   settings = newSettings;
   if (bar) bar.innerHTML = buildBarHTML();
 }
@@ -71,8 +72,13 @@ function buildBarHTML(): string {
   const d = comboToDisplayKey;
   return `
     <div class="helper-row">
+      ${
+        settings.quickPickEnabled
+          ? `
       <span class="helper-item"><kbd>1–0</kbd> Quick pick</span>
-      <span class="helper-item"><kbd>⇧ 1–0</kbd> Pin focused</span>
+      <span class="helper-item"><kbd>⇧ 1–0</kbd> Pin focused</span>`
+          : ''
+      }
       <span class="helper-item"><kbd>${d(k.picker)}</kbd> Lens</span>
       <span class="helper-item"><kbd>${d(k.search)}</kbd> Search</span>
       <span class="helper-item"><kbd>${d(k.tabPicker)}</kbd> Tabs</span>
@@ -139,7 +145,11 @@ function handleKeydown(e: KeyboardEvent): boolean {
     return false;
   }
   const idx = quickPickIndex(e);
-  if (idx < 0 || yieldsToTyping(e, isTextEntry(deepActiveElement() as HTMLElement | null))) {
+  if (
+    idx < 0 ||
+    !settings?.quickPickEnabled ||
+    yieldsToTyping(e, isTextEntry(deepActiveElement() as HTMLElement | null))
+  ) {
     cancelAltHoldTimer();
     return false;
   }
@@ -186,7 +196,7 @@ function showHelper(withBar: boolean): void {
   holdTimer = null;
   visible = true;
   if (bar && withBar) bar.classList.remove('hidden');
-  showBadges();
+  if (settings?.quickPickEnabled) showBadges();
 }
 
 function hideHelper(): void {

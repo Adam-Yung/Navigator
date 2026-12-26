@@ -11,6 +11,13 @@ describe('mergeSettings', () => {
     expect(merged.keybindings.picker).toBe('Alt+KeyZ');
     expect(merged.animDuration).toBe(50);
   });
+  it('enables Quick-pick for old settings while preserving an explicit opt-out', () => {
+    expect(mergeSettings({ showAltHelper: false }).quickPickEnabled).toBe(true);
+    const merged = mergeSettings({ quickPickEnabled: false, showAltHelper: true, lensAutoActivate: false });
+    expect(merged.quickPickEnabled).toBe(false);
+    expect(merged.showAltHelper).toBe(true);
+    expect(merged.lensAutoActivate).toBe(false);
+  });
   it('drops the retired autoScroll key and tolerates junk', () => {
     expect('autoScroll' in mergeSettings({ autoScroll: false })).toBe(false);
     expect(mergeSettings(null).keybindings).toEqual(DEFAULT_KEYBINDINGS);

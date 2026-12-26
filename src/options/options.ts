@@ -73,6 +73,7 @@ function renderAppearance(): void {
 
 function renderBehavior(): void {
   (document.getElementById('show-alt-helper') as HTMLInputElement).checked = settings.showAltHelper;
+  (document.getElementById('quick-pick-enabled') as HTMLInputElement).checked = settings.quickPickEnabled;
 
   const delaySlider = document.getElementById('alt-helper-delay') as HTMLInputElement;
   delaySlider.value = String(settings.altHelperDelay);
@@ -125,6 +126,11 @@ function setupListeners(): void {
 
   document.getElementById('show-alt-helper')?.addEventListener('change', (e) => {
     settings.showAltHelper = (e.target as HTMLInputElement).checked;
+    save().catch(() => {});
+  });
+
+  document.getElementById('quick-pick-enabled')?.addEventListener('change', (e) => {
+    settings.quickPickEnabled = (e.target as HTMLInputElement).checked;
     save().catch(() => {});
   });
 
