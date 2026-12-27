@@ -3,7 +3,7 @@
 All notable changes to the Navigator browser extension are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [v4.1.3 → v4.2.0] — December 26, 2026
 
 ### Added
 

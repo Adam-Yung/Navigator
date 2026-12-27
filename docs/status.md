@@ -3,14 +3,14 @@
 Present reality only, short: what works, what is in progress, open blockers. History is git and `docs/decisions/`; next work is
 `docs/todo.md`. Replace a paragraph when it stops being true; do not append.
 
-**v4.1.3.** The zone-grid picker is replaced by the Lens: `Alt+F`, then
+**v4.2.0.** The zone-grid picker is replaced by the Lens: `Alt+F`, then
 type what you see (see `docs/features/lens.md`, `docs/decisions/lens.md`). It has its own target scan, name inference, matcher,
 label assignment and per-site memory under `src/content/lens/`. Quick-pick (Alt+1–0) is unchanged from v3.2.0 and shares
 activation with the Lens through `src/content/activate.ts`. Alt+J/K scrolling builds speed from the tapping tempo
 (`docs/features/scroll.md`).
 
-Shortcuts are built around Alt or Ctrl, each with its own configurable set (`docs/features/shortcuts.md`). The Ctrl set has been
-tried in Chromium on Linux only.
+Shortcuts are built around Alt or Ctrl, each with its own configurable set (`docs/features/shortcuts.md`). Every Ctrl
+shortcut was pressed in Firefox 162 on Linux, and the main ones in Chromium; macOS and Windows are untried.
 
 **Tests.** Unit tests (vitest, jsdom) run in the commit gate (`scripts/verify.sh`). The browser tests in `tests/e2e/` run headless
 Chromium against `dist/chromium` and are run by hand; all twenty-one cases pass.
