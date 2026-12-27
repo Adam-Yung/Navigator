@@ -1,6 +1,6 @@
 # Shortcuts and layers
 
-> Verified: 2026-12-26 16:00 · Sources: `src/shared/constants.ts`, `src/shared/storage.ts`, `src/shared/keys.ts`, `src/content/key-handler.ts`, `src/options/options.ts`, `src/options/helpers.ts`
+> Verified: 2026-12-27 00:33 · Sources: `src/shared/constants.ts`, `src/shared/storage.ts`, `src/shared/keys.ts`, `src/content/key-handler.ts`, `src/options/options.ts`, `src/options/helpers.ts`
 
 ## Settings
 - `layer` is `Alt` or `Ctrl`: the modifier the shortcuts are built around and the key to hold for the numbers and helper bar.

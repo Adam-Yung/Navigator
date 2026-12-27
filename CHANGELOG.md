@@ -3,6 +3,13 @@
 All notable changes to the Navigator browser extension are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- A pick now clicks what a mouse would: controls that listen on an element inside them did nothing.
+- With the Lens, finishing a word and pressing `Enter` after it had already picked no longer presses the target a second time.
+
 ## [v4.1.3 → v4.2.0] — December 26, 2026
 
 ### Added

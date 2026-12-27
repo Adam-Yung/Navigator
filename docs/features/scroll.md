@@ -1,14 +1,15 @@
 # Scrolling (Alt+J/K, Alt+H/L, Alt+Shift+J/K)
 
-> Verified: 2026-12-22 · Sources: `src/content/scroll-engine.ts`, `src/content/scroll-motion.ts`
+> Verified: 2026-12-27 00:59 · Sources: `src/content/scroll-engine.ts`, `src/content/scroll-motion.ts`
 
 ## What it does
 - One tap scrolls a bit: about 105px with the default settings, easing in and gliding out.
 - Rapid taps scroll faster and faster; when the tapping slows, so does the page.
-- Holding the key scrolls continuously up to the top speed; letting go glides to a stop.
+- Holding the key scrolls continuously up to the top speed; letting go of it, or of its modifier, glides to a stop.
 - The opposite key turns around at once. `Alt+Shift+J`/`K` do the same at four times the speed; going from fast to normal glides
   down instead of braking.
-- The first scroll key hides the quick-pick numbers and the helper bar at once. They come back the next time Alt is held.
+- The first scroll key hides the quick-pick numbers and the helper bar at once. They come back the next time the layer key (`Alt` or `Ctrl`, see
+  `shortcuts.md`) is held.
 
 ## How
 1. **Keys.** `scroll-engine.ts` counts a tap on key down and ignores key repeats. A key still down after 150ms is a hold.

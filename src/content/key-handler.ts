@@ -115,7 +115,7 @@ function dispatchKey(e: KeyboardEvent): boolean {
 let typingSuppressedUntil = 0;
 
 /**
- * Swallows plain character keys for a moment. The Lens acts as soon as a name is unique, while the user may
+ * Swallows plain character keys and Enter for a moment. The Lens acts as soon as a name is unique, while the user may
  * still be typing the rest of the word: those letters must not land in the page or in the field just focused.
  */
 export function suppressTyping(ms: number): void {
@@ -124,7 +124,8 @@ export function suppressTyping(ms: number): void {
 
 function isSuppressedTyping(e: KeyboardEvent): boolean {
   if (Date.now() >= typingSuppressedUntil) return false;
-  return e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+  // Enter too: after finishing the word it would press the link or button just picked a second time.
+  return (e.key.length === 1 || e.key === 'Enter') && !e.ctrlKey && !e.metaKey && !e.altKey;
 }
 
 // In a text field Alt shortcuts always work, but Ctrl is how text is edited: undo, paste, bold, select, delete a word.

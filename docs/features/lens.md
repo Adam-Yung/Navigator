@@ -1,6 +1,6 @@
 # Lens (Alt+F)
 
-> Verified: 2026-12-22 · Sources: `src/content/lens/index.ts`, `src/content/lens/match.ts`, `src/content/lens/labels.ts`, `src/content/lens/names.ts`, `src/content/lens/targets.ts`, `src/content/lens/memory.ts`, `src/content/lens/view.ts`, `src/content/activate.ts`, `src/content/key-handler.ts`
+> Verified: 2026-12-27 00:33 · Sources: `src/content/lens/index.ts`, `src/content/lens/match.ts`, `src/content/lens/labels.ts`, `src/content/lens/names.ts`, `src/content/lens/targets.ts`, `src/content/lens/memory.ts`, `src/content/lens/view.ts`, `src/content/activate.ts`, `src/content/key-handler.ts`
 
 The user-facing behavior is described in README.md (Lens section). Why it works this way is recorded in
 `docs/decisions/lens.md`. This page explains how it is built.
@@ -52,10 +52,13 @@ The user-facing behavior is described in README.md (Lens section). Why it works 
    of off-screen matches, and the bar. Tags sit left of their target, level with it.
 
 ## Guarantees
+- A pick presses where a mouse would: the innermost element at the target's centre, or its only child when the centre is
+  empty, never a separate control nested inside it (`tests/activate.test.ts`).
+- Letters and Enter typed just after an automatic pick do nothing (`tests/type-ahead.test.ts`).
 - One key press is never ambiguous between typing and picking.
 - A query cannot become invalid: a key that neither extends a name nor is a label is rejected and the query stays.
 - A unique match is picked automatically only when it is on screen and at least two characters were typed; plain character keys
-  are then swallowed for 400ms (`suppressTyping()` in `key-handler.ts`).
+  and Enter are then swallowed for 400ms (`suppressTyping()` in `key-handler.ts`).
 - The page's DOM is never changed, and nothing runs while the Lens is closed.
 - Escape closes without acting and returns focus to the field it was opened from.
 
@@ -67,6 +70,6 @@ The user-facing behavior is described in README.md (Lens section). Why it works 
 - At most 500 on-screen and 1500 off-screen targets are considered.
 
 ## Tests
-- Unit: `tests/lens-match.test.ts`, `tests/lens-labels.test.ts`, `tests/lens-names.test.ts`, `tests/lens-memory.test.ts`,
+- Unit: `tests/activate.test.ts`, `tests/type-ahead.test.ts`, `tests/lens-match.test.ts`, `tests/lens-labels.test.ts`, `tests/lens-names.test.ts`, `tests/lens-memory.test.ts`,
   `tests/lens.test.ts` (key handling against a fake page).
 - Browser: cases 11 to 17 in `tests/e2e/run.cjs` on the `/lens.html` fixture.
