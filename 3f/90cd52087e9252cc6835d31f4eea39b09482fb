@@ -1,0 +1,102 @@
+tests/e2e/lib.cjs
+  s_243243686eeffb::t_6304aa2d4a0f38 60-63,65-66
+src/shared/keys.ts
+  s_243243686eeffb::t_cf0c93d5be5a93 3-11,29
+src/shared/quick-pick-record.ts
+  s_243243686eeffb::t_65f39d222b465d 6-7,17,26,39-41,45
+docs/features/shortcuts.md
+  s_243243686eeffb::t_5ee1c1077a3c0a 3,21-33,38
+docs/todo.md
+  s_243243686eeffb::t_5ee1c1077a3c0a 10
+src/content/index.ts
+  s_243243686eeffb::t_765b28495b5b46 16,179
+CHANGELOG.md
+  s_243243686eeffb::t_5ee1c1077a3c0a 6,10-14
+tests/background.test.ts
+  s_243243686eeffb::t_f76e5130352e39 6,12,38-44
+  s_243243686eeffb::t_fa6017d82646cd 45
+docs/status.md
+  s_243243686eeffb::t_5ee1c1077a3c0a 6,8,13-14,17,19
+manifests/v3.json
+  s_243243686eeffb::t_5ee1c1077a3c0a 4
+  s_243243686eeffb::t_765b28495b5b46 30-39
+tests/e2e/run.cjs
+  s_243243686eeffb::t_afbcc691be75fe 354
+  s_243243686eeffb::t_3b9105c0b1bf00 451
+  s_243243686eeffb::t_22c1f24eee4ad0 312,332,344,455
+  s_243243686eeffb::t_9c5ee2e4e5496a 370-429
+  s_243243686eeffb::t_6304aa2d4a0f38 437,440-441
+src/content/lens/index.ts
+  s_243243686eeffb::t_f76e5130352e39 8,10
+docs/decisions/quick-pick.md
+  s_243243686eeffb::t_5ee1c1077a3c0a 59-77
+tests/quick-pick.test.ts
+  s_243243686eeffb::t_df322f55967bd6 52-53,55,211-214
+  s_243243686eeffb::t_cf0c93d5be5a93 1,63,215,275,282-294
+  s_243243686eeffb::t_65f39d222b465d 9,259-263,270-274
+  s_243243686eeffb::t_f76e5130352e39 2,7,49-51,54,56-62
+  s_243243686eeffb::t_288f3d30c87498 64,216
+src/content/key-handler.ts
+  s_243243686eeffb::t_765b28495b5b46 4,136-139
+  s_243243686eeffb::t_ae53c2819ee591 140-141
+src/content/quick-pick-slots.ts
+  s_243243686eeffb::t_df322f55967bd6 3,10-11,60,68
+tests/e2e/fixtures.cjs
+  s_243243686eeffb::t_22c1f24eee4ad0 9-11
+  s_243243686eeffb::t_9c5ee2e4e5496a 189-220,222-223
+src/background/index.ts
+  s_243243686eeffb::t_f502c456c155a5 41-47,66
+  s_243243686eeffb::t_765b28495b5b46 67
+src/content/frame-keys.ts
+  s_243243686eeffb::t_5a3ae56c117794 46,75,81-84,99
+  s_243243686eeffb::t_cf0c93d5be5a93 2,59
+  s_243243686eeffb::t_765b28495b5b46 1,3-21,23-45,47-51,53-54,57,62,112
+  s_243243686eeffb::t_f76e5130352e39 22,52,55-56,58,60-61,63-74,76-80,85-98,100-111,113-114
+src/content/typing.ts
+  s_243243686eeffb::t_765b28495b5b46 2-25,27-56,58-65
+  s_243243686eeffb::t_cf0c93d5be5a93 1,26,57
+src/content/clipboard-ops.ts
+  s_243243686eeffb::t_f76e5130352e39 5,7
+docs/features/quick-pick.md
+  s_243243686eeffb::t_5ee1c1077a3c0a 3,8-12,29,40-41,52,56
+package.json
+  s_243243686eeffb::t_5ee1c1077a3c0a 3
+tests/e2e/README.md
+  s_243243686eeffb::t_5ee1c1077a3c0a 18-20,45-47,51-53
+manifests/v2.json
+  s_243243686eeffb::t_765b28495b5b46 33-42
+  s_243243686eeffb::t_5ee1c1077a3c0a 4
+src/content/alt-hold-helper.ts
+  s_243243686eeffb::t_f76e5130352e39 117-118
+  s_243243686eeffb::t_765b28495b5b46 5,15,130,159
+tests/frame-keys.test.ts
+  s_243243686eeffb::t_5a3ae56c117794 88-94
+  s_243243686eeffb::t_f76e5130352e39 1-87,95-126
+src/content/frame-relay.ts
+  s_243243686eeffb::t_765b28495b5b46 1-31
+src/content/element-scoring.ts
+  s_243243686eeffb::t_df322f55967bd6 12-13,80-87,101,103
+  s_243243686eeffb::t_765b28495b5b46 102,104-105,108
+webpack.config.js
+  s_243243686eeffb::t_765b28495b5b46 7
+src/content/quick-pick.ts
+  s_243243686eeffb::t_f76e5130352e39 9
+docs/features/lens.md
+  s_243243686eeffb::t_5ee1c1077a3c0a 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "3f90cd52087e9252cc6835d31f4eea39b09482fb",
+  "prompts": {},
+  "sessions": {
+    "s_243243686eeffb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "43759ad2-519f-4411-a233-3299262e2067",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Adam Yung <adamyung@gmail.com>"
+    }
+  }
+}
