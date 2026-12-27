@@ -366,6 +366,15 @@ const cases = [
       assert.strictEqual(await page.inputValue('#field'), 'hello', 'undo');
     },
   ],
+  [
+    '22 mail: a pick opens rows and buttons that tell a real click from a fake one',
+    async ({ page, url }) => {
+      await L.load(page, url('/mail.html'));
+      for (const n of [1, 2, 3, 4]) await L.press(page, n);
+      const opened = await page.evaluate(() => window.__opened);
+      assert.deepStrictEqual(opened, ['mail-0', 'mail-1', 'mail-2', 'compose']);
+    },
+  ],
 ];
 
 (async () => {

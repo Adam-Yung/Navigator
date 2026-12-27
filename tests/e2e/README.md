@@ -39,6 +39,8 @@ Each case gets a fresh profile.
 19. Ctrl layer chosen on the Options page: Ctrl+3 and Ctrl+F work, Alt+3 and Alt+F do nothing; back to Alt.
 20. Remapping: quick-pick moves to Ctrl, clashes and bare keys are refused, Backspace removes a shortcut, reset restores.
 21. Ctrl layer in a text field: select all, copy, paste and undo still work.
+22. Gmail-shaped inbox: picks open rows and buttons on a page that ignores a click away from its press or with detail 0, and that
+    listens inside the target.
 
 ## Known limitations
 

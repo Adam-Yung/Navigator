@@ -1,4 +1,5 @@
 import { getAPI } from '../shared/browser-api';
+import { NAV_SELECTORS } from '../shared/constants';
 import { rawElementKey } from './element-key';
 import { queryAllTargets } from './element-scan';
 import { pushFocus } from './focus-history';
@@ -54,6 +55,16 @@ function openTab(el: HTMLElement, active: boolean): void {
   }
 }
 
+// A mouse click lands on the innermost element under the pointer, and some sites listen there rather than on the
+// link or button around it. A separate control inside `el` (a row's menu button) is never pressed in its place.
+function pressPoint(el: HTMLElement, x: number, y: number): Element {
+  const root = el.getRootNode() as Document | ShadowRoot;
+  const hit = root.elementFromPoint?.(x, y);
+  return hit && el.contains(hit) && hit.closest(NAV_SELECTORS) === el ? hit : el;
+}
+
+// Events shaped like one left click at one point. The click is dispatched rather than made with el.click(), whose
+// event sits at 0,0 with detail 0: next to a press in the middle of the element, that reads as a drag or a key press.
 function clickInPlace(el: HTMLElement): void {
   if (el.tagName === 'SELECT') {
     el.focus();
@@ -64,19 +75,20 @@ function clickInPlace(el: HTMLElement): void {
   if (isEditableElement(el)) return;
 
   const rect = el.getBoundingClientRect();
-  const init = {
-    bubbles: true,
-    cancelable: true,
-    clientX: rect.left + rect.width / 2,
-    clientY: rect.top + rect.height / 2,
-    view: window,
-  };
-  el.dispatchEvent(new PointerEvent('pointerdown', init));
-  el.dispatchEvent(new MouseEvent('mousedown', init));
+  const clientX = rect.left + rect.width / 2;
+  const clientY = rect.top + rect.height / 2;
+  const view = el.ownerDocument.defaultView;
+  const mouse = { bubbles: true, cancelable: true, composed: true, clientX, clientY, view, detail: 1 };
+  const pointer = { ...mouse, detail: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+  const target = pressPoint(el, clientX, clientY);
+  target.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+  target.dispatchEvent(new MouseEvent('mousedown', { ...mouse, buttons: 1 }));
   if (!el.isConnected) return;
-  el.dispatchEvent(new PointerEvent('pointerup', init));
-  el.dispatchEvent(new MouseEvent('mouseup', init));
-  el.click();
+  // The press may have redrawn what is inside the element; the element itself still takes the click.
+  const release = target.isConnected ? target : el;
+  release.dispatchEvent(new PointerEvent('pointerup', pointer));
+  release.dispatchEvent(new MouseEvent('mouseup', mouse));
+  (release.isConnected ? release : el).dispatchEvent(new PointerEvent('click', { ...pointer, detail: 1 }));
 }
 
 export function activateElement(el: HTMLElement, mode: OpenMode = 'here'): void {

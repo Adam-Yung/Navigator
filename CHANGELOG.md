@@ -3,6 +3,12 @@
 All notable changes to the Navigator browser extension are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- `Alt+1`–`0`, the Lens and repeat now click the way a mouse does. The press landed on the target but the click was reported at the corner of the page and looked like a key press, which sites such as Gmail can ignore. The click also goes to the element under the pointer inside the target.
+
 ## [v4.1.3 → v4.2.0] — December 26, 2026
 
 ### Added

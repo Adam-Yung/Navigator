@@ -184,7 +184,37 @@ ${RECORDER}
  document.addEventListener('change', function (e) { window.__events.push({ id: e.target.id, type: 'change' }); }, true);
 </script></body></html>`;
 
+// Gmail shape: rows are role=link divs inside a table row that is not a target itself. Three ways a site can tell a
+// real click from a fake one: the click must be where the press was (else it is a drag), it must not look like a
+// key press (detail 0), and the listener may sit on an element inside the target.
+const MAILS = [
+  'Quarterly report is ready for review',
+  'Your booking for Friday is confirmed',
+  'Notes from the design meeting',
+];
+const mail = `<!doctype html><html><head><meta charset="utf-8"><title>mail</title>
+<style>body{margin:0;font:14px system-ui} table{width:900px;margin-top:80px} .zA{height:40px} .xS{height:20px} .y6{width:860px}
+ .T-I{position:absolute;top:20px;left:10px;width:120px;height:36px;background:#cde}</style></head><body>
+<div class="T-I" role="button" tabindex="0"><div id="compose-face" style="height:36px">Compose</div></div>
+<div role="main"><table role="grid"><tbody>${MAILS.map(
+  (m, i) => `<tr class="zA" role="row" tabindex="-1" data-mail="${i}"><td class="xY a4W" role="gridcell" tabindex="-1">
+  <div class="xS" role="link"><div class="xT"><div class="y6"><span class="bog">${m}</span></div></div></div></td></tr>`,
+).join('')}</tbody></table></div>
+${RECORDER}
+<script>
+ window.__opened = [];
+ var down = null;
+ var grid = document.querySelector('[role=grid]');
+ grid.addEventListener('mousedown', function (e) { down = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; });
+ grid.addEventListener('click', function (e) {
+   var moved = !down || Math.abs(e.clientX - down.x) > 3 || Math.abs(e.clientY - down.y) > 3;
+   if (!moved && e.detail > 0) window.__opened.push('mail-' + e.target.closest('tr').dataset.mail);
+ });
+ document.getElementById('compose-face').addEventListener('click', function () { window.__opened.push('compose'); });
+</script></body></html>`;
+
 module.exports = {
+  '/mail.html': mail,
   '/lens.html': lens,
   '/chatlist.html': chatlist,
   '/quirks.html': quirks,
