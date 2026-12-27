@@ -214,6 +214,15 @@ describe('assignSlots', () => {
     expect(keysOf(run(inbox, slotKeysOf(run(bars))))).toEqual(inbox.slice(0, 10));
   });
 
+  it('does not count pins against the numbers to keep', () => {
+    const pins = emptySlots();
+    for (let i = 0; i < 5; i++) pins[i] = base[i];
+    const first = slotKeysOf(run(base, emptySlots(), pins));
+    const kept = first.filter(Boolean) as string[];
+    const next = [...base.slice(0, 5), 'n1', 'n2', 'n3', ...kept];
+    expect(slotKeysOf(run(next, first, pins))).toEqual(first);
+  });
+
   it('never remembers or reuses a look-alike key, so a scroll cannot move a number to the other look-alike', () => {
     const ranked = [
       { key: 's', item: 's' },

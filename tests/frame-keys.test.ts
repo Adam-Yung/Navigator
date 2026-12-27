@@ -92,6 +92,28 @@ describe('a frame inside a page', () => {
     expect(sent.at(-1)).toMatchObject({ type: 'keyup', init: { code: 'AltLeft' } });
   });
 
+  it('leaves the numbers to the page when a pick takes the keyboard there with the layer key still held', async () => {
+    await start();
+    down(press('AltLeft', { key: 'Alt', altKey: true }));
+    down(press('Digit3', { altKey: true }));
+    window.dispatchEvent(new Event('blur'));
+    expect(sent.map((k) => k.type)).toEqual(['keydown', 'keydown']);
+  });
+
+  it('leaves every key alone in a frame whose own site is switched off', async () => {
+    await start({ disabledSites: [`${location.origin}/*`] });
+    expect(down(press('Digit3', { altKey: true }))).toBe(false);
+    expect(down(press('AltLeft', { key: 'Alt', altKey: true }))).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
+  it('does not pass on a pin, nor the release of a key it did not pass on', async () => {
+    await start();
+    expect(down(press('Digit3', { altKey: true, shiftKey: true }))).toBe(false);
+    frame.onFrameKeyup(new KeyboardEvent('keyup', { key: 'Alt', code: 'AltLeft' }));
+    expect(sent).toEqual([]);
+  });
+
   it('ignores keys a page makes up', async () => {
     await start();
     document.dispatchEvent(press('Digit3', { altKey: true }));

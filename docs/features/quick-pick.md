@@ -1,6 +1,6 @@
 # Quick-pick (Alt+1–9, Alt+0)
 
-> Verified: 2026-12-27 01:59 · Sources: `src/content/quick-pick.ts`, `src/content/quick-pick-slots.ts`, `src/content/quick-pick-store.ts`, `src/content/element-scoring.ts`, `src/content/element-key.ts`, `src/content/element-scan.ts`, `src/content/alt-hold-helper.ts`, `src/shared/quick-pick-record.ts`
+> Verified: 2026-12-27 02:03 · Sources: `src/content/quick-pick.ts`, `src/content/quick-pick-slots.ts`, `src/content/quick-pick-store.ts`, `src/content/element-scoring.ts`, `src/content/element-key.ts`, `src/content/element-scan.ts`, `src/content/alt-hold-helper.ts`, `src/shared/quick-pick-record.ts`
 
 The user-facing behavior is described in README.md (Quick-pick section). Why it works this way is recorded in
 `docs/decisions/quick-pick.md`. This page explains how it is built.

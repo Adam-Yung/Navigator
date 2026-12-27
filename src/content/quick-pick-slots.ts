@@ -57,7 +57,8 @@ function keepPrevious<T>(
   used: Set<string>,
 ): void {
   const candidates: [number, string, T][] = [];
-  const best = new Set(input.ranked.slice(0, SLOT_COUNT).map((r) => r.key));
+  const unpinned = input.ranked.filter((r) => !input.pins.includes(r.key));
+  const best = new Set(unpinned.slice(0, SLOT_COUNT).map((r) => r.key));
   let previousCount = 0;
   input.previous.forEach((key, i) => {
     if (!key || input.pins[i]) return;

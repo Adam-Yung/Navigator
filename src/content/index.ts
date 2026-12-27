@@ -1,6 +1,7 @@
 import { getAPI } from '../shared/browser-api';
 import { buildComboString, comboToFullDisplay } from '../shared/keys';
 import { logoSvg } from '../shared/logo';
+import { isSiteDisabled } from '../shared/site-rules';
 import { getSettings, onSettingsChanged } from '../shared/storage';
 import type { Settings } from '../shared/types';
 import { repeatLastAction } from './activate';
@@ -151,19 +152,6 @@ async function init(): Promise<void> {
   listenForBackgroundMessages();
 
   setTimeout(showWelcomeTooltip, 1000);
-}
-
-function isSiteDisabled(patterns: string[]): boolean {
-  const url = window.location.href;
-  for (const pattern of patterns) {
-    if (matchUrlPattern(pattern, url)) return true;
-  }
-  return false;
-}
-
-function matchUrlPattern(pattern: string, url: string): boolean {
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-  return new RegExp(`^${escaped}$`).test(url);
 }
 
 function listenForBackgroundMessages(): void {

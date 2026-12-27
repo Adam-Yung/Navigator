@@ -1,5 +1,6 @@
 import { getAPI } from '../shared/browser-api';
 import { anyDigit, buildComboString, isAltGraph } from '../shared/keys';
+import { isSiteDisabled } from '../shared/site-rules';
 import { getSettings, onSettingsChanged } from '../shared/storage';
 import type { Settings } from '../shared/types';
 import type { FrameKey, FrameReply } from './frame-relay';
@@ -18,7 +19,9 @@ import {
 
 let settings: Settings | null = null;
 let enabled = false;
-let layerHeld = false;
+// 'passed': a shortcut was used with the key still down, so the page has the keyboard and sees the key let go itself, unless
+// that happens here first.
+let layerKey: 'up' | 'held' | 'passed' = 'up';
 const taken = new Set<string>();
 
 function send(key: FrameKey): void {
@@ -43,8 +46,8 @@ function relay(e: KeyboardEvent, layerOnly = false): void {
 }
 
 function releaseLayer(): void {
-  if (!settings || !layerHeld) return;
-  layerHeld = false;
+  if (!settings || layerKey === 'up') return;
+  layerKey = 'up';
   const key = settings.layer === 'Ctrl' ? 'Control' : 'Alt';
   send({ type: 'keyup', init: { key, code: `${key}Left` } });
 }
@@ -55,7 +58,9 @@ function isShortcut(e: KeyboardEvent, { keybindings, quickPick }: Settings): boo
   if (combo === keybindings.toggleExtension) return !isTypingCharacter(e);
   if (!enabled || (belongsToField(e) && isEditableActive())) return false;
   const digits = anyDigit(combo);
-  if (digits === keybindings.quickPick || digits === keybindings.quickPickPin) {
+  // Pinning is about the focused element, which the page cannot see in here.
+  if (digits === keybindings.quickPickPin) return false;
+  if (digits === keybindings.quickPick) {
     const typing = isAltGraph(e) || yieldsToTyping(e, isTextEntry(deepActiveElement() as HTMLElement));
     return quickPick && !typing;
   }
@@ -63,25 +68,23 @@ function isShortcut(e: KeyboardEvent, { keybindings, quickPick }: Settings): boo
 }
 
 export function onFrameKeydown(e: KeyboardEvent): void {
-  if (!settings) return;
+  if (!settings || isSiteDisabled(settings.disabledSites)) return;
   if (isLayerKey(e, settings.layer)) {
     if (!enabled || e.repeat) return;
-    layerHeld = true;
+    layerKey = 'held';
     relay(e, true);
   } else if (isShortcut(e, settings)) {
     e.preventDefault();
     e.stopPropagation();
     taken.add(e.code);
-    layerHeld = false; // the page takes the keyboard now, and sees the key let go itself
+    if (layerKey === 'held') layerKey = 'passed';
     relay(e);
   } else releaseLayer();
 }
 
 export function onFrameKeyup(e: KeyboardEvent): void {
-  if (settings && isLayerKey(e, settings.layer)) {
-    layerHeld = false;
-    relay(e);
-  } else if (taken.delete(e.code)) relay(e);
+  if (settings && isLayerKey(e, settings.layer)) releaseLayer();
+  else if (taken.delete(e.code)) relay(e);
 }
 
 // Settings are read when the keyboard first enters the frame: most frames (ads, trackers) never get it.
@@ -96,7 +99,8 @@ async function onFocus(): Promise<void> {
 
 function onBlur(): void {
   taken.clear();
-  releaseLayer();
+  if (layerKey === 'held') releaseLayer();
+  layerKey = 'up';
 }
 
 export async function initFrameKeys(): Promise<void> {
