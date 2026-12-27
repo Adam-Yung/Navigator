@@ -127,6 +127,17 @@ function isSuppressedTyping(e: KeyboardEvent): boolean {
   return e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
 }
 
+// In a text field Alt shortcuts always work, but Ctrl is how text is edited: undo, paste, bold, select, delete a word.
+// Those stay with the field whatever they are bound to.
+const EDITING_KEYS = /^(Key[A-EH-LNU-Z]|Bracket(Left|Right)|Arrow\w+|Backspace|Delete|Home|End|Enter)$/;
+const EDITING_KEYS_WITH_SHIFT = /^(Key[BH-LUVXZ]|Bracket(Left|Right)|Arrow\w+|Backspace|Delete|Home|End|Enter)$/;
+
+function belongsToField(e: KeyboardEvent): boolean {
+  if (e.altKey) return false;
+  if (!e.ctrlKey || e.metaKey) return true;
+  return (e.shiftKey ? EDITING_KEYS_WITH_SHIFT : EDITING_KEYS).test(e.code);
+}
+
 function handleKeydown(e: KeyboardEvent): void {
   if (!settings) return;
 
@@ -143,7 +154,7 @@ function handleKeydown(e: KeyboardEvent): void {
     e.stopPropagation();
     return;
   }
-  if (!e.altKey && isEditableActive() && !isModalModeActive()) return;
+  if (belongsToField(e) && isEditableActive() && !isModalModeActive()) return;
 
   if (dispatchKey(e)) {
     e.preventDefault();
@@ -158,8 +169,10 @@ function handleKeyup(e: KeyboardEvent): void {
 }
 
 function onWindowBlur(): void {
-  const syntheticAltUp = new KeyboardEvent('keyup', { key: 'Alt', code: 'AltLeft', bubbles: true });
-  for (const handler of keyupHandlers) {
-    handler(syntheticAltUp);
+  for (const [key, code] of [
+    ['Alt', 'AltLeft'],
+    ['Control', 'ControlLeft'],
+  ]) {
+    handleKeyup(new KeyboardEvent('keyup', { key, code, bubbles: true }));
   }
 }

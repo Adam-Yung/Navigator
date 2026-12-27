@@ -165,7 +165,7 @@ function tuning(s: Settings, fast: boolean): MotionTuning {
 
 function handleScrollKeyup(e: KeyboardEvent): void {
   if (!state) return;
-  if (e.key === 'Alt' || e.code.startsWith('Alt') || e.code === state.heldCode) {
+  if (/^(Alt|Control|Meta)/.test(e.code) || e.key === 'Alt' || e.code === state.heldCode) {
     state.heldCode = null;
     clearSafetyTimer();
   }

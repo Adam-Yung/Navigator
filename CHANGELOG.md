@@ -3,6 +3,20 @@
 All notable changes to the Navigator browser extension are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- **Shortcuts around Ctrl.** The Options page can build every shortcut around `Ctrl` instead of `Alt`, including the key you hold to see the numbers. Each has its own set, and switching keeps the changes made in both. Text fields keep their editing keys (`Ctrl+Z`, `Ctrl+V`, `Ctrl+B`…).
+- **Every shortcut can be changed.** Quick-pick, pinning, help, repeat and the regex switch were fixed; they are now on the Options page with the rest. Backspace removes a shortcut, and one button resets the set.
+- The help panel lists section jumps, Lens in a new tab, repeat and the on/off shortcut.
+- The keycap logo is on the Options page, the help panel, Quick Actions, the welcome tip and the on/off message.
+
+### Changed
+
+- The recorder refuses shortcuts the browser never passes on, such as `Ctrl+T`.
+- Shortcuts with `Ctrl` that are not editing keys now also work while a text field is focused.
+
 ## [v4.1.2 → v4.1.3] — December 26, 2026
 
 ### Added

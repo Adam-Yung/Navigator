@@ -1,4 +1,5 @@
 import { buildComboString } from '../shared/keys';
+import { logoSvg } from '../shared/logo';
 import type { Settings } from '../shared/types';
 import { escapeHtml } from '../shared/utils';
 import { showToast } from './indicator';
@@ -79,7 +80,7 @@ function createDOM(): void {
   panel.className = 'qa-panel hidden';
   panel.innerHTML = `
     <div class="qa-input-row">
-      <span class="qa-icon">⌘</span>
+      <span class="qa-icon">${logoSvg(18)}</span>
       <span class="qa-input"></span>
       <span class="qa-cursor">|</span>
     </div>
@@ -366,8 +367,7 @@ function getStyles(): string {
       border-bottom: 1px solid ${UI.colors.border};
     }
     .qa-icon {
-      color: ${UI.colors.accent};
-      font-size: 16px;
+      display: flex;
     }
     .qa-input {
       color: ${UI.colors.text};

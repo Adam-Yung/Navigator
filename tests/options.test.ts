@@ -30,7 +30,7 @@ describe('quick-pick pins', () => {
     const out = collectPins({ 'qp:b.com': rec(pins), 'qp:a.com': rec(Array(10).fill(null)), other: {} });
     expect(out).toHaveLength(1);
     expect(out[0].host).toBe('b.com');
-    expect(out[0].pins.map((p) => pinSlotName(p.index))).toEqual(['Alt+1', 'Alt+0']);
+    expect(out[0].pins.map((p) => pinSlotName(p.index, 'Alt+Digits'))).toEqual(['Alt+1', 'Alt+0']);
   });
   it('clears one pin or all, keeping slots', () => {
     const one = withPinCleared(rec(pins), 0);

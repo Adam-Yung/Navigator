@@ -12,12 +12,24 @@
 <body>
   <div class="container">
     <header>
-      <h1>Navigator</h1>
-      <p class="subtitle">Alt-layer keyboard navigation for the modern web</p>
+      <img class="logo" src="assets/icons/icon128.png" alt="" width="48" height="48">
+      <div>
+        <h1>Navigator</h1>
+        <p class="subtitle">Keyboard navigation for the modern web</p>
+      </div>
     </header>
 
     <section class="card">
       <h2>Keybindings</h2>
+      <fieldset class="field radio-field">
+        <legend>Build shortcuts around</legend>
+        <div class="radio-group" role="radiogroup" aria-label="Shortcut modifier">
+          <label class="radio-label"><input type="radio" name="layer" value="Alt" checked> Alt</label>
+          <label class="radio-label"><input type="radio" name="layer" value="Ctrl"> Ctrl</label>
+        </div>
+      </fieldset>
+      <p class="field-desc">Alt and Ctrl each have their own full set, and changes to one never touch the other. Click a shortcut and press the new keys; Backspace removes it, Esc cancels.</p>
+      <p class="field-desc" id="ctrl-note" hidden>Ctrl shortcuts replace the browser's own on web pages, such as Ctrl+F (find), Ctrl+P (print) and Ctrl+L (address bar). In text fields, editing keys such as Ctrl+Z, Ctrl+V and Ctrl+B keep working. Tabs is on Ctrl+Shift+A because browsers never give up Ctrl+T, Ctrl+N and Ctrl+W.</p>
 
       <details class="keybind-section" open>
         <summary>Picking &amp; Search</summary>
@@ -40,6 +52,22 @@
         <div class="field">
           <label>Quick Actions</label>
           <button class="keybind-btn" data-key="quickActions"><span class="keycaps"></span></button>
+        </div>
+        <div class="field">
+          <label>Regex on/off, inside Text Search</label>
+          <button class="keybind-btn" data-key="searchRegex"><span class="keycaps"></span></button>
+        </div>
+        <div class="field">
+          <label>Quick-pick a numbered element</label>
+          <button class="keybind-btn" data-key="quickPick"><span class="keycaps"></span></button>
+        </div>
+        <div class="field">
+          <label>Pin the focused element to a number</label>
+          <button class="keybind-btn" data-key="quickPickPin"><span class="keycaps"></span></button>
+        </div>
+        <div class="field">
+          <label>Repeat last pick</label>
+          <button class="keybind-btn" data-key="repeatLast"><span class="keycaps"></span></button>
         </div>
       </details>
 
@@ -141,7 +169,15 @@
           <label>Toggle Extension</label>
           <button class="keybind-btn" data-key="toggleExtension"><span class="keycaps"></span></button>
         </div>
+        <div class="field">
+          <label>Show all shortcuts</label>
+          <button class="keybind-btn" data-key="help"><span class="keycaps"></span></button>
+        </div>
       </details>
+
+      <div class="pins-actions">
+        <button class="btn" id="btn-reset-keys">Reset <span data-layer>Alt</span> shortcuts</button>
+      </div>
 
       <div class="conflict-warning" id="conflict-warning" role="alert" aria-live="assertive" hidden>
         <span class="conflict-icon">!</span>
@@ -185,11 +221,11 @@
     <section class="card">
       <h2>Behavior</h2>
       <div class="field">
-        <label for="show-alt-helper">Show Alt-hold helper bar</label>
+        <label for="show-alt-helper">Show numbers and helper bar while holding <span data-layer>Alt</span></label>
         <input type="checkbox" id="show-alt-helper" checked>
       </div>
       <div class="field">
-        <label for="alt-helper-delay">Alt-hold delay</label>
+        <label for="alt-helper-delay">Hold delay</label>
         <div class="slider-group">
           <input type="range" id="alt-helper-delay" min="100" max="500" step="50" value="200" aria-describedby="alt-helper-delay-val">
           <span class="slider-value" id="alt-helper-delay-val">200ms</span>
@@ -247,10 +283,10 @@
     <section class="card">
       <h2>Quick-pick</h2>
       <div class="field">
-        <label for="quick-pick">Use Alt+1–0 to pick elements (turn off to leave these keys to the browser)</label>
+        <label for="quick-pick">Use <span data-combo="quickPick">Alt+1–0</span> to pick elements (turn off to leave these keys to the browser)</label>
         <input type="checkbox" id="quick-pick" checked>
       </div>
-      <p class="field-desc">Hold Alt to see numbers. Alt+Shift+number pins the focused element to that number on the current site.</p>
+      <p class="field-desc">Hold <span data-layer>Alt</span> to see numbers. <span data-combo="quickPickPin">Alt+Shift+1–0</span> pins the focused element to that number on the current site.</p>
       <div id="pins-list"></div>
       <p class="field-desc" id="pins-empty" hidden>No pins yet.</p>
       <div class="pins-actions">

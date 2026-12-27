@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { placeBadges, quickPickIndex, yieldsToTyping } from '../src/content/alt-hold-helper';
+import { placeBadges, yieldsToTyping } from '../src/content/alt-hold-helper';
 import { elementKeys, rawElementKey } from '../src/content/element-key';
 import { type Kind, type PickCandidate, type Region, rankCandidates, readTraits } from '../src/content/element-scoring';
 import { assignSlots, emptySlots, type SlotKeys, slotKeysOf } from '../src/content/quick-pick-slots';
 import { hostsToPrune } from '../src/content/quick-pick-store';
+import { digitSlot } from '../src/shared/keys';
 import { normalizeRecord } from '../src/shared/quick-pick-record';
 
 const VP = 1280 * 800;
@@ -246,11 +247,11 @@ const key = (init: Partial<KeyboardEvent>) =>
 
 describe('quick-pick keys', () => {
   it('maps Alt+1..9 and Alt+0 by physical key, ignoring AltGr and Meta', () => {
-    expect(quickPickIndex(key({ code: 'Digit1', key: '¡' }))).toBe(0);
-    expect(quickPickIndex(key({ code: 'Digit0', key: 'º' }))).toBe(9);
-    expect(quickPickIndex(key({ code: 'Digit3', ctrlKey: true }))).toBe(-1);
-    expect(quickPickIndex(key({ code: 'Digit3', metaKey: true }))).toBe(-1);
-    expect(quickPickIndex(key({ code: 'Digit3', altKey: false }))).toBe(-1);
+    expect(digitSlot(key({ code: 'Digit1', key: '¡' }), 'Alt+Digits')).toBe(0);
+    expect(digitSlot(key({ code: 'Digit0', key: 'º' }), 'Alt+Digits')).toBe(9);
+    expect(digitSlot(key({ code: 'Digit3', ctrlKey: true }), 'Alt+Digits')).toBe(-1);
+    expect(digitSlot(key({ code: 'Digit3', metaKey: true }), 'Alt+Digits')).toBe(-1);
+    expect(digitSlot(key({ code: 'Digit3', altKey: false }), 'Alt+Digits')).toBe(-1);
   });
 
   it('leaves typed ASCII characters to text fields on macOS only', () => {

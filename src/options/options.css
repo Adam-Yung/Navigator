@@ -20,7 +20,15 @@ body {
 }
 
 header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   margin-bottom: 32px;
+}
+
+.keycaps-none {
+  color: #8888a8;
+  font-size: 12px;
 }
 
 h1 {

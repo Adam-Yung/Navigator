@@ -1,4 +1,5 @@
-import { comboToDisplayKey } from '../shared/keys';
+import { buildComboString, comboToDisplayKey, comboToFullDisplay } from '../shared/keys';
+import { logoSvg } from '../shared/logo';
 import type { Settings } from '../shared/types';
 import { registerKeyHandler } from './key-handler';
 import { UI } from './ui-tokens';
@@ -71,10 +72,18 @@ function createDOM(): void {
   document.documentElement.appendChild(host);
 }
 
-const isHelpCombo = (e: KeyboardEvent): boolean => e.key === '?' || (e.code === 'Slash' && e.shiftKey);
+// While help is on a "?" binding, the "?" of any layout counts (Shift+ß on a German keyboard), not only the US position.
+function isHelpCombo(e: KeyboardEvent): boolean {
+  const help = settings?.keybindings.help;
+  if (!help) return false;
+  const combo = buildComboString(e);
+  if (combo === help) return true;
+  if (!help.endsWith('+Shift+Slash') || e.key !== '?') return false;
+  return combo.slice(0, -e.code.length).replace('Shift+', '') === help.replace('Shift+Slash', '');
+}
 
 function handleActiveKey(e: KeyboardEvent): boolean {
-  if (isHelpCombo(e) && e.altKey) {
+  if (isHelpCombo(e)) {
     deactivateCheatsheet();
     return true;
   }
@@ -106,7 +115,7 @@ function isTextFieldFocused(): boolean {
 
 function handleKey(e: KeyboardEvent): boolean {
   if (active) return handleActiveKey(e);
-  if (!(isHelpCombo(e) && e.altKey && !e.ctrlKey && !e.metaKey)) return false;
+  if (!isHelpCombo(e)) return false;
   if (isTextFieldFocused()) return false;
   active = true;
   if (overlay) {
@@ -163,15 +172,19 @@ function key(label: string, cls = ''): string {
 }
 
 function keyWithHint(label: string, hint: string, cls = ''): string {
+  if (!label) return '';
   return `<span class="key-unit"><span class="keycap ${cls}">${label}</span><span class="key-hint">${hint}</span></span>`;
 }
 
 function getContent(s: Settings): string {
+  const k = s.keybindings;
+  const d = (combo: string): string => comboToDisplayKey(combo, s.layer);
+  const fast = [k.scrollFastDown, k.scrollFastUp].filter(Boolean).map(d).join(' ');
   return `
     <div class="cs-card">
       <div class="cs-header">
-        <span class="cs-title">Navigator</span>
-        <span class="cs-alt-badge">Alt + key</span>
+        <span class="cs-title">${logoSvg(22)} Navigator</span>
+        <span class="cs-alt-badge">${s.layer} + key</span>
       </div>
 
       <div class="cs-search">
@@ -188,19 +201,21 @@ function getContent(s: Settings): string {
           <span class="cluster-label">Navigation</span>
           <div class="cluster-keys">
             <div class="key-row">
-              ${keyWithHint(comboToDisplayKey(s.keybindings.historyBack), 'Back')}
-              ${keyWithHint(comboToDisplayKey(s.keybindings.historyForward), 'Fwd')}
+              ${keyWithHint(d(k.historyBack), 'Back')}
+              ${keyWithHint(d(k.historyForward), 'Fwd')}
             </div>
             <div class="key-row">
-              ${keyWithHint(comboToDisplayKey(s.keybindings.urlUp), 'URL up')}
-              ${keyWithHint(comboToDisplayKey(s.keybindings.urlRoot), 'Root')}
+              ${keyWithHint(d(k.urlUp), 'URL up')}
+              ${keyWithHint(d(k.urlRoot), 'Root')}
             </div>
             <div class="key-row">
-              ${keyWithHint(comboToDisplayKey(s.keybindings.focusFirstInput), '1st input')}
+              ${keyWithHint(d(k.focusFirstInput), '1st input')}
+              ${keyWithHint(d(k.sectionPrev), 'Section ↑', 'wide')}
+              ${keyWithHint(d(k.sectionNext), 'Section ↓', 'wide')}
             </div>
             <div class="key-row">
-              ${keyWithHint(comboToDisplayKey(s.keybindings.focusHistoryForward), '◁ focus')}
-              ${keyWithHint(comboToDisplayKey(s.keybindings.focusHistoryBack), 'focus ▷')}
+              ${keyWithHint(d(k.focusHistoryForward), '◁ focus')}
+              ${keyWithHint(d(k.focusHistoryBack), 'focus ▷')}
             </div>
           </div>
         </div>
@@ -210,20 +225,21 @@ function getContent(s: Settings): string {
           <span class="cluster-label">Pickers</span>
           <div class="cluster-keys">
             <div class="key-row">
-              ${keyWithHint(comboToDisplayKey(s.keybindings.picker), 'Lens')}
-              ${keyWithHint(comboToDisplayKey(s.keybindings.tabPicker), 'Tabs')}
+              ${keyWithHint(d(k.picker), 'Lens')}
+              ${keyWithHint(d(k.tabPicker), 'Tabs')}
             </div>
             <div class="key-row">
-              ${keyWithHint(comboToDisplayKey(s.keybindings.search), 'Search')}
+              ${keyWithHint(d(k.search), 'Search')}
+              ${keyWithHint(d(k.pickerNewTab), 'Lens, new tab', 'wide')}
             </div>
             <div class="key-row">
-              ${keyWithHint(comboToDisplayKey(s.keybindings.quickActions), 'Quick actions', 'wide')}
+              ${keyWithHint(d(k.quickActions), 'Quick actions', 'wide')}
             </div>
             ${
               s.quickPick
                 ? `<div class="key-row">
-              ${keyWithHint('1–0', 'Quick pick', 'wide')}
-              ${keyWithHint('Shift+1–0', 'Pin / unpin', 'wide')}
+              ${keyWithHint(d(k.quickPick), 'Quick pick', 'wide')}
+              ${keyWithHint(d(k.quickPickPin), 'Pin / unpin', 'wide')}
             </div>`
                 : ''
             }
@@ -236,25 +252,25 @@ function getContent(s: Settings): string {
           <div class="hjkl-grid">
             <span class="hjkl-spacer"></span>
             <span class="key-unit hjkl-k">
-              <span class="keycap">${comboToDisplayKey(s.keybindings.scrollUp)}</span>
+              <span class="keycap">${d(k.scrollUp)}</span>
               <span class="key-hint">↑</span>
             </span>
             <span class="hjkl-spacer"></span>
 
             <span class="key-unit hjkl-h">
-              <span class="keycap">${comboToDisplayKey(s.keybindings.scrollLeft)}</span>
+              <span class="keycap">${d(k.scrollLeft)}</span>
               <span class="key-hint">←</span>
             </span>
             <span class="key-unit hjkl-j">
-              <span class="keycap">${comboToDisplayKey(s.keybindings.scrollDown)}</span>
+              <span class="keycap">${d(k.scrollDown)}</span>
               <span class="key-hint">↓</span>
             </span>
             <span class="key-unit hjkl-l">
-              <span class="keycap">${comboToDisplayKey(s.keybindings.scrollRight)}</span>
+              <span class="keycap">${d(k.scrollRight)}</span>
               <span class="key-hint">→</span>
             </span>
           </div>
-          <span class="cluster-sublabel">+ Shift = fast</span>
+          ${fast ? `<span class="cluster-sublabel">${fast} = fast</span>` : ''}
         </div>
 
         <!-- Bottom-right: Clipboard & Selection -->
@@ -262,15 +278,15 @@ function getContent(s: Settings): string {
           <span class="cluster-label">Clipboard & Selection</span>
           <div class="cluster-keys">
             <div class="key-row">
-              ${keyWithHint(comboToDisplayKey(s.keybindings.yankMode), 'Yank')}
-              ${keyWithHint(comboToDisplayKey(s.keybindings.clipboardOpen), 'Paste URL')}
+              ${keyWithHint(d(k.yankMode), 'Yank')}
+              ${keyWithHint(d(k.clipboardOpen), 'Paste URL')}
             </div>
             <div class="key-row">
-              ${keyWithHint(comboToDisplayKey(s.keybindings.caretMode), 'Visual')}
+              ${keyWithHint(d(k.caretMode), 'Visual')}
             </div>
             <div class="key-row">
-              ${keyWithHint(comboToDisplayKey(s.keybindings.marks), 'Mark')}
-              ${keyWithHint(comboToDisplayKey(s.keybindings.marksJump), 'Jump')}
+              ${keyWithHint(d(k.marks), 'Mark')}
+              ${keyWithHint(d(k.marksJump), 'Jump')}
             </div>
           </div>
         </div>
@@ -279,10 +295,12 @@ function getContent(s: Settings): string {
         <div class="cs-cluster cluster-general">
           <span class="cluster-label">General</span>
           <div class="cluster-keys cluster-keys-row">
-            ${keyWithHint('?', 'Help')}
+            ${keyWithHint(d(k.help), 'Help', 'wide')}
+            ${keyWithHint(d(k.repeatLast), 'Repeat')}
+            ${keyWithHint(comboToFullDisplay(k.toggleExtension), 'On / off', 'wide')}
             ${keyWithHint('Esc', 'Clear', 'med')}
             <span class="key-unit">
-              <span class="keycap med">Alt</span>
+              <span class="keycap med">${s.layer}</span>
               <span class="key-hint">⏱ hold</span>
             </span>
           </div>
@@ -290,7 +308,7 @@ function getContent(s: Settings): string {
 
       </div>
 
-      <div class="cs-footer">Press ${key('Alt+?', 'med')} or ${key('Esc', 'sm')} to close</div>
+      <div class="cs-footer">Press ${k.help ? `${key(comboToFullDisplay(k.help), 'med')} or ` : ''}${key('Esc', 'sm')} to close</div>
     </div>
   `;
 }

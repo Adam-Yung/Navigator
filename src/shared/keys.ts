@@ -1,3 +1,5 @@
+import type { Layer } from './types';
+
 export function buildComboString(e: KeyboardEvent): string {
   const parts: string[] = [];
   if (e.ctrlKey) parts.push('Ctrl');
@@ -8,7 +10,20 @@ export function buildComboString(e: KeyboardEvent): string {
   return parts.join('+');
 }
 
+/** The combo with any digit key written as `Digits`, the form the quick-pick bindings use. */
+export function anyDigit(combo: string): string {
+  return combo.replace(/Digit[0-9]$/, 'Digits');
+}
+
+/** Slot index (1..9 then 0) when the key matches a `Digits` binding, else -1. AltGr is typing. */
+export function digitSlot(e: KeyboardEvent, binding: string): number {
+  if (!/^Digit[0-9]$/.test(e.code) || e.getModifierState?.('AltGraph')) return -1;
+  if (anyDigit(buildComboString(e)) !== binding) return -1;
+  return (Number(e.code.slice(5)) + 9) % 10;
+}
+
 const CODE_TO_DISPLAY: Record<string, string> = {
+  Digits: '1–0',
   Space: 'Space',
   Slash: '/',
   BracketLeft: '[',
@@ -28,17 +43,21 @@ const CODE_TO_DISPLAY: Record<string, string> = {
 
 function codeToKeyName(part: string): string {
   if (part.startsWith('Key')) return part.slice(3);
-  if (part.startsWith('Digit')) return part.slice(5);
+  if (/^Digit[0-9]$/.test(part)) return part.slice(5);
   return CODE_TO_DISPLAY[part] || part;
 }
 
-export function comboToDisplayKey(combo: string): string {
+// Shift+/ is known as "?".
+const QUESTION = /Shift\+Slash$/;
+
+/** Short form for the extension's own panels, where the layer's modifier is understood. */
+export function comboToDisplayKey(combo: string, layer: Layer = 'Alt'): string {
   const modifiers: string[] = [];
   let key = '';
 
-  for (const part of combo.split('+')) {
-    if (part === 'Alt') continue;
-    if (part === 'Ctrl' || part === 'Meta' || part === 'Shift') {
+  for (const part of combo.replace(QUESTION, '?').split('+')) {
+    if (part === layer) continue;
+    if (part === 'Ctrl' || part === 'Alt' || part === 'Meta' || part === 'Shift') {
       modifiers.push(part === 'Meta' ? 'Cmd' : part);
       continue;
     }
@@ -52,15 +71,8 @@ export function comboToDisplayKey(combo: string): string {
 }
 
 export function comboToFullDisplay(combo: string): string {
-  const parts = combo.split('+');
-  return parts
-    .map((part) => {
-      if (part === 'Ctrl' || part === 'Alt' || part === 'Meta' || part === 'Shift') return part;
-      if (part.startsWith('Key')) return part.slice(3);
-      if (part.startsWith('Digit')) return part.slice(5);
-      return CODE_TO_DISPLAY[part] || part;
-    })
-    .join('+');
+  const parts = combo.replace(QUESTION, '?').split('+');
+  return parts.map(codeToKeyName).join('+');
 }
 
 /**

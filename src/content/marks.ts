@@ -74,9 +74,9 @@ function createDOM(): void {
   document.documentElement.appendChild(host);
 }
 
-/** Letter for a mark key; falls back to the code so Option on macOS (which rewrites e.key) still works. */
-export function markLetter(e: KeyboardEvent, usePhysicalKeys = false): string | null {
-  if (e.ctrlKey || e.metaKey) return null;
+/** Letter for a mark key, also while the modifier of the opening chord is still held (`ctrlHeld`: it may be Ctrl); falls back to the code so Option on macOS (which rewrites e.key) still works. */
+export function markLetter(e: KeyboardEvent, usePhysicalKeys = false, ctrlHeld = false): string | null {
+  if (e.metaKey || (e.ctrlKey && !ctrlHeld)) return null;
   return logicalLetter(e, usePhysicalKeys);
 }
 
@@ -101,7 +101,7 @@ function handleKey(e: KeyboardEvent): boolean {
     return true;
   }
 
-  const key = markLetter(e, settings.usePhysicalKeys);
+  const key = markLetter(e, settings.usePhysicalKeys, settings.layer === 'Ctrl');
   if (key) {
     if (promptMode === 'set') {
       setMark(key);

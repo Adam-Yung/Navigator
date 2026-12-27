@@ -51,8 +51,9 @@ let labelsOnly = false;
 let targets: Target[] = [];
 let entries: Entry[] = [];
 let primary = -1;
-// True while the Alt of the opening chord is still down: letters typed in that time are typing, not Alt shortcuts.
+// True while that modifier of the opening chord is still down: letters typed in that time are typing, not shortcuts.
 let altLatched = false;
+let ctrlLatched = false;
 let focusBefore: HTMLElement | null = null;
 let fresh = false;
 let rescanFrame = 0;
@@ -188,7 +189,7 @@ function scheduleRescan(): void {
 
 // === Open and close ===
 
-function open(startVerb: Verb, byAltChord: boolean): void {
+function open(startVerb: Verb, chord: KeyboardEvent): void {
   if (!settings) return;
   cancelAltHoldTimer();
   if (ringTimer) clearTimeout(ringTimer);
@@ -202,7 +203,8 @@ function open(startVerb: Verb, byAltChord: boolean): void {
   query = '';
   pending = '';
   labelsOnly = settings.lensStartMode === 'labels';
-  altLatched = byAltChord;
+  altLatched = chord.altKey;
+  ctrlLatched = chord.ctrlKey;
   fresh = true;
   requestMode('picker', () => close(false));
   window.addEventListener('scroll', scheduleRescan, { capture: true, passive: true });
@@ -386,11 +388,10 @@ function handleSpace(): void {
   if (!query && !pending) toggleLabelsOnly();
 }
 
-// Alt shortcuts (scrolling, other modes) keep working with the Lens open, except while the Alt of the opening
-// chord is still held: a fast typist's first letter arrives before Alt is released.
+// Alt and Ctrl shortcuts (scrolling, other modes) keep working with the Lens open, except while the modifier of the
+// opening chord is still held: a fast typist's first letter arrives before it is released.
 function passesThrough(e: KeyboardEvent): boolean {
-  if (e.ctrlKey || e.metaKey) return true;
-  return e.altKey && !altLatched;
+  return e.metaKey || (e.ctrlKey && !ctrlLatched) || (e.altKey && !altLatched);
 }
 
 function handleActiveKey(e: KeyboardEvent): boolean {
@@ -412,12 +413,13 @@ function handleKey(e: KeyboardEvent): boolean {
   if (!settings) return false;
   if (active) return handleActiveKey(e);
   const combo = buildComboString(e);
-  if (combo === settings.keybindings.picker) open('open', e.altKey);
-  else if (combo === settings.keybindings.pickerNewTab) open('tab', e.altKey);
+  if (combo === settings.keybindings.picker) open('open', e);
+  else if (combo === settings.keybindings.pickerNewTab) open('tab', e);
   else return false;
   return true;
 }
 
 function handleKeyup(e: KeyboardEvent): void {
   if (e.key === 'Alt') altLatched = false;
+  if (e.key === 'Control') ctrlLatched = false;
 }

@@ -142,7 +142,7 @@ function handleActiveKey(e: KeyboardEvent): boolean {
     confirmSelection();
     return true;
   }
-  if (handleAltKey(e)) return true;
+  if (settings && handleSearchShortcut(e, settings)) return true;
   handleNavOrTyping(e);
   return true;
 }
@@ -163,15 +163,15 @@ function handleNavOrTyping(e: KeyboardEvent): void {
   }
 }
 
-function handleAltKey(e: KeyboardEvent): boolean {
-  if (!e.altKey) return false;
-  if (e.code === 'KeyV' && matches.length > 0) {
+function handleSearchShortcut(e: KeyboardEvent, s: Settings): boolean {
+  const combo = buildComboString(e);
+  if (combo === s.keybindings.caretMode && matches.length > 0) {
     const target = matches[selectedIndex].el;
     deactivateElementSearch();
     jumpCaretToElement(target);
     return true;
   }
-  if (e.code === 'KeyR') {
+  if (combo === s.keybindings.searchRegex) {
     useRegex = !useRegex;
     updateRegexIndicator();
     search();

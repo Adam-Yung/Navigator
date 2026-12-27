@@ -1,11 +1,11 @@
 import { getAPI } from '../shared/browser-api';
-import { DEFAULT_SETTINGS, LENS_PREFIX } from '../shared/constants';
-import { buildComboString } from '../shared/keys';
-import { getSettings, mergeSettings, saveSettings } from '../shared/storage';
-import type { Keybindings, Settings } from '../shared/types';
-import { checkCombo, collectPins, pinSlotName, type QuickPickRecord, withPinCleared } from './helpers';
+import { DEFAULT_SETTINGS, LAYER_KEYBINDINGS, LENS_PREFIX } from '../shared/constants';
+import { buildComboString, comboToFullDisplay } from '../shared/keys';
+import { getSettings, mergeSettings, saveSettings, switchLayer } from '../shared/storage';
+import type { Keybindings, Layer, Settings } from '../shared/types';
+import { checkCombo, collectPins, pinSlotName, type QuickPickRecord, recordedCombo, withPinCleared } from './helpers';
 
-const _api = getAPI();
+const IS_MAC = /mac/i.test((navigator as any).userAgentData?.platform ?? navigator.platform ?? '');
 
 function setKeycaps(btn: HTMLElement, html: string): void {
   const caps = btn.querySelector('.keycaps');
@@ -53,11 +53,31 @@ function renderKeybindings(): void {
   const buttons = document.querySelectorAll<HTMLButtonElement>('.keybind-btn');
   for (const btn of buttons) {
     const key = btn.dataset.key as keyof Keybindings;
-    if (key && settings.keybindings[key]) {
-      setKeycaps(btn, comboToKeycaps(settings.keybindings[key]));
-    }
+    if (key) setKeycaps(btn, comboToKeycaps(settings.keybindings[key]));
   }
+  renderLayer();
   clearConflictWarning();
+}
+
+// The layer's name wherever the page's text mentions it.
+function renderLayer(): void {
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="layer"]')) {
+    radio.checked = radio.value === settings.layer;
+  }
+  for (const node of document.querySelectorAll<HTMLElement>('[data-layer]')) node.textContent = settings.layer;
+  for (const node of document.querySelectorAll<HTMLElement>('[data-combo]')) {
+    const combo = settings.keybindings[node.dataset.combo as keyof Keybindings];
+    node.textContent = comboToFullDisplay(combo) || 'the shortcut you set';
+  }
+  el('ctrl-note').hidden = settings.layer !== 'Ctrl';
+}
+
+function applyBindings(next: Settings): void {
+  stopRecording();
+  settings = next;
+  renderKeybindings();
+  renderPins().catch(() => {});
+  save().catch(() => {});
 }
 
 function renderAppearance(): void {
@@ -107,6 +127,15 @@ function setupListeners(): void {
   for (const btn of keybindButtons) {
     btn.addEventListener('click', () => startRecording(btn));
   }
+
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="layer"]')) {
+    radio.addEventListener('change', () => applyBindings(switchLayer(settings, radio.value as Layer)));
+  }
+
+  el('btn-reset-keys').addEventListener('click', () => {
+    if (confirm(`Reset every ${settings.layer} shortcut to its default?`))
+      applyBindings({ ...settings, keybindings: { ...LAYER_KEYBINDINGS[settings.layer] } });
+  });
 
   document.getElementById('anim-duration')?.addEventListener('input', (e) => {
     const val = (e.target as HTMLInputElement).value;
@@ -303,23 +332,34 @@ function handleRecordingKeydown(e: KeyboardEvent): void {
 
   if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return;
 
-  const combo = buildComboString(e);
   const key = recordingButton.dataset.key as keyof Keybindings;
   if (!key) return;
 
-  const check = checkCombo(key, combo, settings.keybindings);
-  if (!check.ok) {
+  const pressed = buildComboString(e);
+  const cleared = pressed === 'Backspace' || pressed === 'Delete';
+  const combo = cleared ? '' : recordedCombo(key, pressed);
+  const check = checkCombo(key, combo, settings.keybindings, IS_MAC);
+  if (!cleared && !check.ok) {
     refuseCombo(key, combo, check);
     return;
   }
   clearConflictWarning();
 
-  settings.keybindings[key] = combo;
+  settings.keybindings = { ...settings.keybindings, [key]: combo };
   setKeycaps(recordingButton, comboToKeycaps(combo));
+  renderLayer();
   save().catch(() => {});
 
   recordingButton.classList.remove('recording');
   recordingButton = null;
+}
+
+function refusalReason(combo: string, check: Exclude<ReturnType<typeof checkCombo>, { ok: true }>): string {
+  const shown = comboToFullDisplay(combo);
+  if (check.reason === 'conflict') return `${shown} is already used by "${formatKeyName(check.other)}"`;
+  if (check.reason === 'browser-only') return `The browser keeps ${shown} for itself`;
+  if (check.reason === 'needs-digit') return 'Press a number together with Alt, Ctrl or Cmd';
+  return 'Bindings need Alt, Ctrl or Cmd held';
 }
 
 function refuseCombo(
@@ -331,10 +371,7 @@ function refuseCombo(
   const text = warning?.querySelector('.conflict-text');
   clearConflictWarning();
   if (warning && text) {
-    text.textContent =
-      check.reason === 'conflict'
-        ? `${combo} is already used by "${formatKeyName(check.other)}"; "${formatKeyName(key)}" keeps its old binding`
-        : `Bindings need Alt, Ctrl or Cmd held; "${formatKeyName(key)}" keeps its old binding`;
+    text.textContent = `${refusalReason(combo, check)}; "${formatKeyName(key)}" keeps its old binding`;
     warning.hidden = false;
   }
   highlightConflict(key, true);
@@ -388,6 +425,11 @@ function formatKeyName(key: keyof Keybindings): string {
     marksJump: 'Jump to Mark',
     quickActions: 'Quick Actions',
     toggleExtension: 'Toggle Extension',
+    searchRegex: 'Regex in Text Search',
+    repeatLast: 'Repeat Last Pick',
+    help: 'Show All Shortcuts',
+    quickPick: 'Quick-pick',
+    quickPickPin: 'Pin to a Number',
   };
   return names[key] || key;
 }
@@ -408,18 +450,20 @@ function keycapLabel(part: string, isMac: boolean): string {
     BracketLeft: '[',
     BracketRight: ']',
     Quote: "'",
+    Digits: '1–0',
+    Period: '.',
   };
   if (named[part]) return named[part];
   if (part.startsWith('Key')) return part.slice(3);
-  if (part.startsWith('Digit')) return part.slice(5);
+  if (/^Digit[0-9]$/.test(part)) return part.slice(5);
   return part;
 }
 
 function comboToKeycaps(combo: string): string {
-  const isMac = /mac/i.test((navigator as any).userAgentData?.platform ?? navigator.platform ?? '');
+  if (!combo) return '<span class="keycaps-none">None</span>';
   return combo
     .split('+')
-    .map((part) => `<span class="keycap">${keycapLabel(part, isMac)}</span>`)
+    .map((part) => `<span class="keycap">${keycapLabel(part, IS_MAC)}</span>`)
     .join('');
 }
 
@@ -499,7 +543,7 @@ function buildPinRow(storageKey: string, index: number, label: string): HTMLElem
   row.className = 'pin-row';
   const text = document.createElement('span');
   text.className = 'pin-label';
-  text.textContent = `${pinSlotName(index)} \u2014 ${label}`;
+  text.textContent = `${pinSlotName(index, settings.keybindings.quickPick)} \u2014 ${label}`;
   const btn = document.createElement('button');
   btn.className = 'btn pin-remove';
   btn.textContent = 'Remove';

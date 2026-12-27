@@ -36,6 +36,9 @@ Each case gets a fresh profile.
 16. Lens: Enter on look-alikes takes the first in reading order; in label mode, label A hits the same target after a reload.
 17. Lens: opened from a text field, typing stays out of the field and Escape returns focus to it.
 18. Quick-pick switched off on the Options page: Alt+3 reaches the page unprevented and picks nothing; switched on, it picks again.
+19. Ctrl layer chosen on the Options page: Ctrl+3 and Ctrl+F work, Alt+3 and Alt+F do nothing; back to Alt.
+20. Remapping: quick-pick moves to Ctrl, clashes and bare keys are refused, Backspace removes a shortcut, reset restores.
+21. Ctrl layer in a text field: select all, copy, paste and undo still work.
 
 ## Known limitations
 

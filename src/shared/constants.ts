@@ -1,4 +1,4 @@
-import type { Keybindings, Settings } from './types';
+import type { Keybindings, Layer, Settings } from './types';
 
 export const DEFAULT_KEYBINDINGS: Keybindings = {
   picker: 'Alt+KeyF',
@@ -27,10 +27,28 @@ export const DEFAULT_KEYBINDINGS: Keybindings = {
   marksJump: 'Alt+Quote',
   quickActions: 'Alt+Space',
   toggleExtension: 'Ctrl+Alt+KeyA',
+  searchRegex: 'Alt+KeyR',
+  repeatLast: 'Alt+Period',
+  help: 'Alt+Shift+Slash',
+  quickPick: 'Alt+Digits',
+  quickPickPin: 'Alt+Shift+Digits',
 };
 
+// The same keys with Ctrl, except where the browser never hands the key over (Ctrl+T) or where it means paste (Ctrl+V).
+export const CTRL_KEYBINDINGS: Keybindings = {
+  ...(Object.fromEntries(
+    Object.entries(DEFAULT_KEYBINDINGS).map(([name, combo]) => [name, combo.replace(/^Alt\+/, 'Ctrl+')]),
+  ) as unknown as Keybindings),
+  tabPicker: 'Ctrl+Shift+KeyA',
+  caretMode: 'Ctrl+Shift+KeyE',
+};
+
+export const LAYER_KEYBINDINGS: Record<Layer, Keybindings> = { Alt: DEFAULT_KEYBINDINGS, Ctrl: CTRL_KEYBINDINGS };
+
 export const DEFAULT_SETTINGS: Settings = {
+  layer: 'Alt',
   keybindings: DEFAULT_KEYBINDINGS,
+  otherKeybindings: CTRL_KEYBINDINGS,
   animDuration: 200,
   auraIntensity: 'normal',
   disabledSites: [],

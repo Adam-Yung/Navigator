@@ -1,5 +1,6 @@
 import { getAPI } from '../shared/browser-api';
-import { comboToFullDisplay } from '../shared/keys';
+import { buildComboString, comboToFullDisplay } from '../shared/keys';
+import { logoSvg } from '../shared/logo';
 import { getSettings, onSettingsChanged } from '../shared/storage';
 import type { Settings } from '../shared/types';
 import { repeatLastAction } from './activate';
@@ -53,7 +54,7 @@ function showToggleFeedback(enabled: boolean): void {
     opacity: 0;
     transition: opacity 150ms ease, transform 150ms ease;
   `;
-  el.textContent = enabled ? 'Navigator ON' : 'Navigator OFF';
+  el.innerHTML = `${logoSvg(20)}<span style="margin-left:10px;vertical-align:middle">Navigator ${enabled ? 'ON' : 'OFF'}</span>`;
   document.body.appendChild(el);
 
   requestAnimationFrame(() => {
@@ -135,7 +136,7 @@ async function init(): Promise<void> {
       // Only swallow Escape when we closed something; otherwise sites need it for their modals.
       return escapeAll();
     }
-    if (e.altKey && e.code === 'Period' && !e.ctrlKey && !e.metaKey) {
+    if (buildComboString(e) === settings.keybindings.repeatLast) {
       repeatLastAction();
       return true;
     }
@@ -211,12 +212,12 @@ async function showWelcomeTooltip(): Promise<void> {
     transform: translateY(8px);
   `;
   tip.innerHTML = `
-    <div style="font-weight:600;margin-bottom:8px;color:#fff;">Navigator is ready</div>
+    <div style="font-weight:600;margin-bottom:8px;color:#fff;">${logoSvg(20)}<span style="margin-left:8px;vertical-align:middle">Navigator is ready</span></div>
     <div style="color:#9999b8;margin-bottom:12px;">
-      Hold <kbd style="padding:2px 6px;background:rgba(100,80,255,0.2);border-radius:4px;font-family:ui-monospace,monospace;font-size:11px;">Alt</kbd> to see shortcuts, or press
+      Hold <kbd style="padding:2px 6px;background:rgba(100,80,255,0.2);border-radius:4px;font-family:ui-monospace,monospace;font-size:11px;">${settings.layer}</kbd> to see shortcuts, or press
       <kbd style="padding:2px 6px;background:rgba(100,80,255,0.2);border-radius:4px;font-family:ui-monospace,monospace;font-size:11px;">${comboToFullDisplay(settings.keybindings.picker)}</kbd> to pick elements.
     </div>
-    <div style="color:#9999b8;font-size:11px;">Press <kbd style="padding:2px 6px;background:rgba(100,80,255,0.2);border-radius:4px;font-family:ui-monospace,monospace;font-size:11px;">Alt+?</kbd> anytime for all shortcuts</div>
+    <div style="color:#9999b8;font-size:11px;">Press <kbd style="padding:2px 6px;background:rgba(100,80,255,0.2);border-radius:4px;font-family:ui-monospace,monospace;font-size:11px;">${comboToFullDisplay(settings.keybindings.help)}</kbd> anytime for all shortcuts</div>
     <button id="navigator-welcome-dismiss" style="
       margin-top:12px;
       padding:6px 14px;

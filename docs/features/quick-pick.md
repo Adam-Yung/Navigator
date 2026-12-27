@@ -1,12 +1,13 @@
 # Quick-pick (Alt+1–9, Alt+0)
 
-> Verified: 2026-12-26 15:38 · Sources: `src/content/quick-pick.ts`, `src/content/quick-pick-slots.ts`, `src/content/quick-pick-store.ts`, `src/content/element-scoring.ts`, `src/content/element-key.ts`, `src/content/element-scan.ts`, `src/content/alt-hold-helper.ts`, `src/shared/quick-pick-record.ts`
+> Verified: 2026-12-26 16:00 · Sources: `src/content/quick-pick.ts`, `src/content/quick-pick-slots.ts`, `src/content/quick-pick-store.ts`, `src/content/element-scoring.ts`, `src/content/element-key.ts`, `src/content/element-scan.ts`, `src/content/alt-hold-helper.ts`, `src/shared/quick-pick-record.ts`
 
 The user-facing behavior is described in README.md (Quick-pick section). Why it works this way is recorded in
 `docs/decisions/quick-pick.md`. This page explains how it is built.
 
 ## Flow
-1. **Keys.** `alt-hold-helper.ts` owns them.
+1. **Keys.** `alt-hold-helper.ts` owns them. Alt stands here for the layer in use, and both digit shortcuts can be remapped
+   (`docs/features/shortcuts.md`).
    - Holding Alt for `altHelperDelay` shows the badges and the helper bar.
    - Alt+digit (by `e.code`) activates a slot whether or not the badges are visible.
    - Alt+Shift+digit toggles a pin.

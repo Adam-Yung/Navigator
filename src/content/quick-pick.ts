@@ -95,7 +95,7 @@ function activate(el: HTMLElement): PickOutcome {
 
 function activatePinnedAway(idx: number, key: string): PickOutcome {
   const el = findPresent([key]).get(key);
-  const label = getRecord().pins[idx]?.label || `Alt+${slotLabel(idx)}`;
+  const label = getRecord().pins[idx]?.label || `number ${slotLabel(idx)}`;
   if (!el) return { kind: 'pinned-missing', label };
   el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' as ScrollBehavior });
   return activate(el);

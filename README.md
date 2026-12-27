@@ -43,7 +43,10 @@ Then load `dist/chromium` as an unpacked extension (Chrome/Edge/Brave) or `dist/
 
 ## Keybindings
 
-### Alt-Layer Shortcuts
+Shortcuts are built around `Alt` by default. The Options page can switch them all to `Ctrl`; each has its own full set, and every
+shortcut in either can be changed or removed.
+
+### Default Shortcuts
 
 | Combo | Action |
 |-------|--------|
@@ -70,6 +73,10 @@ Then load `dist/chromium` as an unpacked extension (Chrome/Edge/Brave) or `dist/
 | `Alt+1`–`9`, `Alt+0` | Quick-pick: activate a numbered element |
 | `Alt+Shift+1`–`0` | Pin the focused element to that number on this site (again to unpin) |
 | `Ctrl+Alt+A` | Toggle extension on / off |
+
+**With `Ctrl`** the keys are the same with `Ctrl` in place of `Alt`, except Tab Picker (`Ctrl+Shift+A`) and Caret mode
+(`Ctrl+Shift+E`): browsers never give up `Ctrl+T`, and `Ctrl+V` is paste. On web pages these replace the browser's own
+shortcuts, such as `Ctrl+F` (find). In text fields, editing keys (undo, copy, paste, bold, moving by word) stay with the field.
 
 ### The Lens (`Alt+F`)
 
@@ -99,7 +106,7 @@ How it is built: `docs/features/lens.md`. Why: `docs/decisions/lens.md`.
 
 - Fuzzy-matches visible text on interactive elements
 - Scope filters: `@link:`, `@btn:`, `@input:` prefixes
-- `Alt+R` toggles regex mode
+- `Alt+R` toggles regex mode; `Alt+V` starts caret mode at the match
 - `Tab` / arrows cycle through matches
 - `Enter` activates the selected match
 
@@ -137,14 +144,14 @@ Hold `Alt` for 200 ms to see numbered badges on up to ten elements and a helper 
 - **Turning it off:** if you use `Alt`+number for something else, such as switching tabs in Firefox on Linux, turn quick-pick off on the Options page. The browser then gets those keys and no numbers are shown.
 
 <p align="center">
-  <img src="src/assets/icons/screenshot.png" alt="Navigator settings page" width="480">
+  <img src="docs/settings.png" alt="Navigator settings page" width="480">
 </p>
 
 ## Configuration
 
 Right-click the extension icon and select **Options** to configure:
 
-- **Keybindings** — fully remappable; click a field and press your desired combo
+- **Keybindings** — build shortcuts around Alt or Ctrl, and change any of them: click one and press the new keys, or Backspace to remove it
 - **Lens** — automatic pick on a unique match, opening with labels on everything, label characters, forgetting what it learned
 - **Aura intensity** — Subtle, Normal, or Vibrant glow
 - **Scroll behavior** — momentum scrolling with focus-first target resolution

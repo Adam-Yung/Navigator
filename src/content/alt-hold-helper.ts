@@ -1,4 +1,4 @@
-import { comboToDisplayKey } from '../shared/keys';
+import { comboToDisplayKey, comboToFullDisplay, digitSlot } from '../shared/keys';
 import { slotLabel } from '../shared/quick-pick-record';
 import type { Settings } from '../shared/types';
 import { showToast } from './indicator';
@@ -34,6 +34,7 @@ export function initAltHoldHelper(initialSettings: Settings): void {
   settings = initialSettings;
   createDOM();
   unregisterDown = registerKeyHandler(handleKeydown);
+  document.addEventListener('keydown', onOtherKey, true);
   unregisterUp = registerKeyupHandler(handleKeyup);
   window.addEventListener('blur', onFocusLost);
   window.addEventListener('focus', onFocusRegained);
@@ -57,6 +58,7 @@ export function destroyAltHoldHelper(): void {
     host.remove();
     host = null;
   }
+  document.removeEventListener('keydown', onOtherKey, true);
   if (unregisterDown) unregisterDown();
   if (unregisterUp) unregisterUp();
 }
@@ -69,20 +71,18 @@ export function cancelAltHoldTimer(): void {
 function buildBarHTML(): string {
   if (!settings) return '';
   const k = settings.keybindings;
-  const d = comboToDisplayKey;
-  const quickPick = settings.quickPick
-    ? `<span class="helper-item"><kbd>1–0</kbd> Quick pick</span>
-      <span class="helper-item"><kbd>⇧ 1–0</kbd> Pin focused</span>`
-    : '';
+  const { layer, quickPick } = settings;
+  const item = (combo: string, label: string): string =>
+    combo ? `<span class="helper-item"><kbd>${comboToDisplayKey(combo, layer)}</kbd> ${label}</span>` : '';
   return `
     <div class="helper-row">
-      ${quickPick}
-      <span class="helper-item"><kbd>${d(k.picker)}</kbd> Lens</span>
-      <span class="helper-item"><kbd>${d(k.search)}</kbd> Search</span>
-      <span class="helper-item"><kbd>${d(k.tabPicker)}</kbd> Tabs</span>
-      <span class="helper-item"><kbd>${d(k.quickActions)}</kbd> Actions</span>
-      <span class="helper-item"><kbd>${d(k.caretMode)}</kbd> Select</span>
-      <span class="helper-item"><kbd>?</kbd> Help</span>
+      ${quickPick ? item(k.quickPick, 'Quick pick') + item(k.quickPickPin, 'Pin focused') : ''}
+      ${item(k.picker, 'Lens')}
+      ${item(k.search, 'Search')}
+      ${item(k.tabPicker, 'Tabs')}
+      ${item(k.quickActions, 'Actions')}
+      ${item(k.caretMode, 'Select')}
+      ${item(k.help, 'Help')}
     </div>
   `;
 }
@@ -111,13 +111,24 @@ function createDOM(): void {
   document.documentElement.appendChild(host);
 }
 
-const isAltKey = (e: KeyboardEvent): boolean => e.key === 'Alt' || e.code === 'AltLeft' || e.code === 'AltRight';
+// The key to hold for the numbers and the bar.
+function isLayerKey(e: KeyboardEvent): boolean {
+  if (settings?.layer === 'Ctrl') return e.key === 'Control' || /^Control(Left|Right)$/.test(e.code);
+  return e.key === 'Alt' || /^Alt(Left|Right)$/.test(e.code);
+}
 
-// Slot index for Alt+1..9 / Alt+0, or -1. Ctrl+Alt is AltGr on Windows layouts (typing), Meta is the OS.
-export function quickPickIndex(e: KeyboardEvent): number {
-  if (!e.altKey || e.ctrlKey || e.metaKey || !/^Digit[0-9]$/.test(e.code)) return -1;
-  const digit = Number(e.code.slice(5));
-  return digit === 0 ? 9 : digit - 1;
+// Ctrl+V in a text field never reaches the handlers (key-handler leaves it to the field), but it does mean Ctrl is
+// not being held for the numbers.
+function onOtherKey(e: KeyboardEvent): void {
+  if (settings?.layer === 'Ctrl' && !isLayerKey(e) && !/^Digit[0-9]$/.test(e.code)) cancelAltHoldTimer();
+}
+
+function quickPickKey(e: KeyboardEvent): { idx: number; pin: boolean } | null {
+  if (!settings?.quickPick) return null;
+  const pick = digitSlot(e, settings.keybindings.quickPick);
+  if (pick >= 0) return { idx: pick, pin: false };
+  const pin = digitSlot(e, settings.keybindings.quickPickPin);
+  return pin >= 0 ? { idx: pin, pin: true } : null;
 }
 
 // Narrower than key-handler's isEditableActive: a focused checkbox or button cannot receive typed characters.
@@ -138,23 +149,23 @@ export function yieldsToTyping(e: KeyboardEvent, editable: boolean, mac = IS_MAC
 }
 
 function handleKeydown(e: KeyboardEvent): boolean {
-  if (isAltKey(e)) {
+  if (isLayerKey(e)) {
     if (settings?.showAltHelper && !holdTimer && !visible) armHold(settings.altHelperDelay, true);
     return false;
   }
   // Switched off, Alt+digit is like any other key we do not own: the browser gets it (Firefox on Linux switches tabs).
-  const idx = settings?.quickPick ? quickPickIndex(e) : -1;
-  if (idx < 0 || yieldsToTyping(e, isTextEntry(deepActiveElement() as HTMLElement | null))) {
+  const hit = quickPickKey(e);
+  if (!hit || yieldsToTyping(e, isTextEntry(deepActiveElement() as HTMLElement | null))) {
     cancelAltHoldTimer();
     return false;
   }
-  if (!e.repeat) handleQuickPickKey(idx, e.shiftKey);
+  if (!e.repeat) handleQuickPickKey(hit.idx, hit.pin);
   return true;
 }
 
-function handleQuickPickKey(idx: number, shift: boolean): void {
+function handleQuickPickKey(idx: number, pin: boolean): void {
   cancelTimer();
-  if (shift) {
+  if (pin) {
     reportPin(togglePin(idx), idx);
     if (visible) showBadges();
     return;
@@ -162,12 +173,12 @@ function handleQuickPickKey(idx: number, shift: boolean): void {
   const state = visible && snapshot ? snapshot : computeQuickPick();
   hideHelper();
   reportPick(activateSlot(state, idx), idx);
-  // Alt is still down: bring the numbers back for the page as it is after the click.
+  // The layer key is still down: bring the numbers back for the page as it is after the click.
   if (settings?.showAltHelper) armHold(Math.max(settings.altHelperDelay, 350), false);
 }
 
 function handleKeyup(e: KeyboardEvent): void {
-  if (isAltKey(e)) cancelAltHoldTimer();
+  if (isLayerKey(e)) cancelAltHoldTimer();
 }
 
 function onFocusLost(): void {
@@ -201,8 +212,14 @@ function hideHelper(): void {
   removeBadges();
 }
 
+// How the pick shortcut reads for one slot, e.g. "Alt+3".
+function slotCombo(idx: number): string {
+  const combo = settings?.keybindings.quickPick;
+  return combo ? comboToFullDisplay(combo.replace('Digits', slotLabel(idx))) : slotLabel(idx);
+}
+
 function reportPick(outcome: PickOutcome, idx: number): void {
-  const key = `Alt+${slotLabel(idx)}`;
+  const key = slotCombo(idx);
   if (outcome.kind === 'activated') {
     flash(outcome.el);
     showToast(`${key} · ${outcome.name}`, 1000, 'info');
@@ -214,12 +231,15 @@ function reportPick(outcome: PickOutcome, idx: number): void {
 }
 
 function reportPin(outcome: PinOutcome, idx: number): void {
-  const key = `Alt+${slotLabel(idx)}`;
+  const key = slotCombo(idx);
   if (outcome.kind === 'pinned') showToast(`Pinned “${outcome.name}” to ${key} on ${location.host}`, 2200, 'success');
   else if (outcome.kind === 'unpinned') showToast(`Unpinned “${outcome.name}” from ${key}`, 1800, 'info');
   else if (outcome.kind === 'ambiguous')
     showToast(`Can't pin “${outcome.name}”: the page has several identical ones`, 2600, 'error');
-  else showToast('Focus an element first (Tab or the Lens), then Alt+Shift+number to pin it', 2600, 'info');
+  else {
+    const pinKeys = comboToFullDisplay(settings?.keybindings.quickPickPin ?? '').replace('1–0', 'number');
+    showToast(`Focus an element first (Tab or the Lens), then ${pinKeys} to pin it`, 2600, 'info');
+  }
 }
 
 // Badges sit on the element's top-left corner, kept inside the viewport and nudged right when two would overlap
