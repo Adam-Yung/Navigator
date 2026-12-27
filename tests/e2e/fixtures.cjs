@@ -6,7 +6,9 @@ window.__events = [];
 (function () {
   function idOf(el) {
     if (!el || !el.getAttribute) return '?';
-    return el.getAttribute('data-qp') || el.getAttribute('href') || el.id || el.getAttribute('aria-label') || el.tagName;
+    var named = el.closest('[data-qp]');
+    if (named) return named.getAttribute('data-qp');
+    return el.getAttribute('href') || el.id || el.getAttribute('aria-label') || el.tagName;
   }
   function rec(type) {
     return function (e) {
@@ -184,7 +186,41 @@ ${RECORDER}
  document.addEventListener('change', function (e) { window.__events.push({ id: e.target.id, type: 'change' }); }, true);
 </script></body></html>`;
 
+// Gmail's shape: one-line subject links in role="row" lines, side icons with role="tab", an app panel in a frame from
+// another site that takes the keyboard, and a mail view that keeps the toolbars. "Close" hides the panel with the
+// keyboard still in it, as Gmail does.
+const mail = `<!doctype html><html><head><meta charset="utf-8"><title>mail</title><style>
+ body{margin:0;font:14px system-ui}
+ #q{position:absolute;top:10px;left:260px;width:400px;height:30px}
+ #list{position:absolute;top:80px;left:250px;border-collapse:collapse}
+ #list tr{height:36px} #list .subject{width:220px;height:20px;overflow:hidden;white-space:nowrap}
+ #side{position:absolute;top:60px;right:0;width:56px} #side div{height:56px}
+ #panel{position:absolute;top:60px;right:60px;width:320px;height:500px;border:0}
+ #mail{position:absolute;top:80px;left:250px}
+</style></head><body>
+<input id="q" type="search" aria-label="Search mail">
+<table id="list" role="grid"><tbody>${NAMES.map((n, i) => `<tr role="row" tabindex="-1"><td><div class="subject" role="link" data-qp="mail${i}"><span>Subject ${i} from ${n}</span></div></td></tr>`).join('')}</tbody></table>
+<div id="mail" hidden><button id="reply">Reply</button></div>
+<div id="side" role="tablist">${['Calendar', 'Keep', 'Tasks', 'Contacts', 'Add-ons', 'Maps', 'Notes'].map((n) => `<div role="tab" aria-label="${n}" data-qp="${n}"></div>`).join('')}</div>
+<button id="close" style="position:absolute;top:20px;right:70px">Close</button>
+<iframe id="panel"></iframe>
+${RECORDER}
+<script>
+ document.getElementById('panel').src = 'http://localhost:' + location.port + '/panel.html';
+ window.hidePanel = function () { document.getElementById('panel').style.display = 'none'; };
+ window.showMail = function (on) {
+   document.getElementById('list').hidden = on;
+   document.getElementById('list').style.display = on ? 'none' : '';
+   document.getElementById('mail').hidden = !on;
+ };
+</script></body></html>`;
+
+const panel = `<!doctype html><html><head><meta charset="utf-8"><title>panel</title></head><body>
+<button id="blank">Panel</button><input id="field" aria-label="Search contacts"></body></html>`;
+
 module.exports = {
+  '/mail.html': mail,
+  '/panel.html': panel,
   '/lens.html': lens,
   '/chatlist.html': chatlist,
   '/quirks.html': quirks,

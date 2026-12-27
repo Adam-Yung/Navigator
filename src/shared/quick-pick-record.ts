@@ -3,6 +3,8 @@
 
 export const SLOT_COUNT = 10;
 export const QP_PREFIX = 'qp:';
+/** Raise it when the ranking changes: numbers given out by the old one would otherwise stay for good. Pins are kept. */
+export const RANKING = 2;
 
 export interface Pin {
   key: string;
@@ -12,6 +14,7 @@ export interface Pin {
 export interface QuickPickRecord {
   slots: (string | null)[];
   pins: (Pin | null)[];
+  ranking: number;
   t: number;
 }
 
@@ -20,7 +23,7 @@ export function slotLabel(idx: number): string {
 }
 
 export function blankRecord(): QuickPickRecord {
-  return { slots: new Array(SLOT_COUNT).fill(null), pins: new Array(SLOT_COUNT).fill(null), t: 0 };
+  return { slots: new Array(SLOT_COUNT).fill(null), pins: new Array(SLOT_COUNT).fill(null), ranking: RANKING, t: 0 };
 }
 
 function padTo<T>(list: unknown, fill: T): T[] {
@@ -33,9 +36,11 @@ function padTo<T>(list: unknown, fill: T): T[] {
 export function normalizeRecord(raw: unknown): QuickPickRecord {
   if (!raw || typeof raw !== 'object') return blankRecord();
   const r = raw as Partial<QuickPickRecord>;
-  const slots = padTo<string | null>(r.slots, null).map((s) => (typeof s === 'string' ? s : null));
+  const slots = padTo<string | null>(r.ranking === RANKING ? r.slots : null, null).map((s) =>
+    typeof s === 'string' ? s : null,
+  );
   const pins = padTo<Pin | null>(r.pins, null).map((p) =>
     p && typeof p.key === 'string' ? { key: p.key, label: String(p.label || '') } : null,
   );
-  return { slots, pins, t: typeof r.t === 'number' ? r.t : 0 };
+  return { slots, pins, ranking: RANKING, t: typeof r.t === 'number' ? r.t : 0 };
 }

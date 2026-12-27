@@ -56,3 +56,22 @@ things.
   - In a text field, a layout that types an ASCII character on Option+digit keeps that character, as on German and French macOS
     layouts. Otherwise the extension takes the key.
 - **Feedback.** The picked element flashes, and a short toast names it. An empty slot also gets a toast.
+
+## 2026-12-27: Gmail, frames and Option as AltGraph
+
+**Problem.** Alt+1–9 did nothing on Gmail. Pressing real keys in Chrome 156 and Firefox 159 on macOS showed four separate causes:
+- Firefox on a Mac says `getModifierState('AltGraph')` is true while Option is held, so every Option+digit was taken for typing.
+- Gmail's subject links are 20px tall, under the 24px a row needed, so tabs and side icons took the numbers.
+- Gmail's side panels are frames from another site and keep the keyboard, even once closed. The page saw no keys at all.
+- Toolbars are on screen both in a mail and in the inbox, so "60% still on screen" kept their numbers.
+
+**Decision.**
+- AltGraph counts as AltGr except on a Mac.
+- A link inside `role="row"` is a row from 14px up. A minimum width was tried instead and failed as soon as a side panel narrowed the list.
+- Slots are kept when 60% are still among the ten best, not merely on screen. Cost: a chat list renumbers after about five new
+  chats on top, where it used to wait until they had left the screen.
+- The slot record carries the version of the ranking. Without it, browsers that had used Gmail kept the bad numbers for good. Cost: every
+  site renumbers once.
+- A small script in every frame passes Navigator's shortcuts to the page. Rejected: running all of Navigator in each frame (numbers per frame,
+  cost in every ad), and taking the keyboard back whenever a frame gets it (breaks typing there). To undo it, remove the second
+  `content_scripts` entry from the manifests.

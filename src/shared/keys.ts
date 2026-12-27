@@ -1,5 +1,14 @@
 import type { Layer } from './types';
 
+export function isMac(): boolean {
+  return /mac/i.test((navigator as any).userAgentData?.platform ?? navigator.platform ?? '');
+}
+
+/** AltGr is held: the key types a character. Macs have no AltGr, and Firefox there reports Option under its name. */
+export function isAltGraph(e: KeyboardEvent): boolean {
+  return !!e.getModifierState?.('AltGraph') && !isMac();
+}
+
 export function buildComboString(e: KeyboardEvent): string {
   const parts: string[] = [];
   if (e.ctrlKey) parts.push('Ctrl');
@@ -17,7 +26,7 @@ export function anyDigit(combo: string): string {
 
 /** Slot index (1..9 then 0) when the key matches a `Digits` binding, else -1. AltGr is typing. */
 export function digitSlot(e: KeyboardEvent, binding: string): number {
-  if (!/^Digit[0-9]$/.test(e.code) || e.getModifierState?.('AltGraph')) return -1;
+  if (!/^Digit[0-9]$/.test(e.code) || isAltGraph(e)) return -1;
   if (anyDigit(buildComboString(e)) !== binding) return -1;
   return (Number(e.code.slice(5)) + 9) % 10;
 }

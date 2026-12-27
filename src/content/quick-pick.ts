@@ -4,9 +4,9 @@ import { activateElement } from './activate';
 import { type ElementKey, elementKeys } from './element-key';
 import { queryAllTargets, scanVisibleElements } from './element-scan';
 import { type Box, type RankedCandidate, rankCandidates, readTraits } from './element-scoring';
-import { deepActiveElement, isEditableActive } from './key-handler';
 import { assignSlots, type Slot, slotKeysOf } from './quick-pick-slots';
 import { commitSlots, getRecord, pinKeys, rememberSlots, setPin } from './quick-pick-store';
+import { deepActiveElement, isEditableActive } from './typing';
 import { viewportSize } from './viewport';
 
 // Quick-pick glue: scan → rank → stable slots → activate. The badges and the key press both use one

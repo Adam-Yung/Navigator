@@ -57,8 +57,13 @@ async function launch(chromium, { reuseProfile } = {}) {
     acceptDownloads: false,
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
   };
-  if (!headed) opts.channel = 'chromium'; // new headless; the legacy headless shell cannot load extensions
+  const { CHROME } = process.env;
+  if (CHROME) Object.assign(opts, { executablePath: CHROME, ignoreDefaultArgs: ['--disable-extensions'] });
+  else if (!headed) opts.channel = 'chromium'; // new headless; the legacy headless shell cannot load extensions
+  if (CHROME) opts.args = ['--enable-unsafe-extension-debugging'];
   const ctx = await chromium.launchPersistentContext(profile, opts);
+  // Google Chrome itself ignores --load-extension; its debugging protocol loads one into this throwaway profile.
+  if (CHROME) await (await ctx.browser().newBrowserCDPSession()).send('Extensions.loadUnpacked', { path: EXT });
   const page = ctx.pages()[0] || (await ctx.newPage());
   return { ctx, page, profile };
 }

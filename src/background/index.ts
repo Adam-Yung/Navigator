@@ -38,6 +38,13 @@ function describeTab({ id, title, url, favIconUrl, active, pinned, audible }: an
   return { id, title, url, favIconUrl, active, pinned, audible };
 }
 
+// A frame inside a page cannot reach the page's own content script directly.
+function passToPage(message: any, sender: any, sendResponse: any): boolean {
+  if (!sender?.tab) return false;
+  api.tabs.sendMessage(sender.tab.id, message, { frameId: 0 }).then(sendResponse, () => sendResponse(null));
+  return true;
+}
+
 api.runtime.onMessage.addListener((message: any, sender: any, sendResponse: any) => {
   if (message.type === 'get-tabs') {
     api.tabs
@@ -55,6 +62,8 @@ api.runtime.onMessage.addListener((message: any, sender: any, sendResponse: any)
     api.tabs.update(message.tabId, { active: true }).catch(() => {});
     return false;
   }
+
+  if (message.type === 'frame-key') return passToPage(message, sender, sendResponse);
 
   if (message.type === 'open-tab' && typeof message.url === 'string' && /^https?:/i.test(message.url)) {
     const opener = sender?.tab;

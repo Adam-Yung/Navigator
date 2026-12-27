@@ -2,8 +2,9 @@ import { buildComboString, logicalLetter } from '../shared/keys';
 import type { Settings } from '../shared/types';
 import { getTrackedElement } from './aura-ring';
 import { showToast } from './indicator';
-import { deepActiveElement, registerKeyHandler } from './key-handler';
+import { registerKeyHandler } from './key-handler';
 import { releaseMode, requestMode } from './mode-manager';
+import { deepActiveElement } from './typing';
 
 const MAX_RING = 20;
 const copyRing: string[] = [];

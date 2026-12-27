@@ -13,6 +13,7 @@ import { initContextualLabel } from './contextual-label';
 import { initElementSearch, updateElementSearchSettings } from './element-search';
 import { escapeAll } from './escape';
 import { initFocusHistory, updateFocusHistorySettings } from './focus-history';
+import { receiveFrameMessage } from './frame-relay';
 import { initIndicator } from './indicator';
 import {
   initKeyHandler,
@@ -175,6 +176,7 @@ function listenForBackgroundMessages(): void {
       return true;
     }
     if (message.type === 'toggle-extension') toggleExtension();
+    if (message.type === 'frame-key') sendResponse(receiveFrameMessage(message.key));
   });
 }
 

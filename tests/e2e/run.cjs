@@ -309,7 +309,7 @@ const cases = [
       assert.notStrictEqual(alt3, '-', 'Alt+3 activated nothing');
       const options = await openOptions(ctx);
       await options.check('input[name="layer"][value="Ctrl"]');
-      assert.match(await caps(options, 'picker'), /Ctrl\s*F/);
+      assert.match(await caps(options, 'picker'), /(Ctrl|⌃)\s*F/);
       await backTo(page);
       assert.strictEqual(await chord(page, ['Control'], 'Digit3'), alt3, 'Ctrl+3 picks what Alt+3 picked');
       assert.strictEqual((await L.press(page, 3)).id, '-', 'Alt+3 still picks in the Ctrl layer');
@@ -329,7 +329,7 @@ const cases = [
       const options = await openOptions(ctx);
       const warning = () => options.innerText('#conflict-warning');
       await record(options, 'quickPick', 'Control+Digit5');
-      assert.match(await caps(options, 'quickPick'), /Ctrl\s*1–0/);
+      assert.match(await caps(options, 'quickPick'), /(Ctrl|⌃)\s*1–0/);
       await record(options, 'picker', 'Control+Digit7');
       assert.match(await warning(), /already used by "Quick-pick"/);
       await record(options, 'picker', 'KeyJ');
@@ -341,7 +341,7 @@ const cases = [
       assert.notStrictEqual(await chord(page, ['Control'], 'Digit3'), '-', 'Ctrl+3 activated nothing');
       await options.bringToFront();
       await options.reload();
-      assert.match(await caps(options, 'quickPick'), /Ctrl\s*1–0/, 'not saved');
+      assert.match(await caps(options, 'quickPick'), /(Ctrl|⌃)\s*1–0/, 'not saved');
       options.once('dialog', (d) => d.accept());
       await options.click('#btn-reset-keys');
       await backTo(page);
@@ -351,6 +351,7 @@ const cases = [
   [
     '21 Ctrl layer in a text field: paste, undo and select all still belong to the field',
     async ({ page, ctx, url }) => {
+      if (process.platform === 'darwin') throw new Skip('copy, paste and undo are Cmd keys on a Mac');
       await L.load(page, url('/text.html'));
       const options = await openOptions(ctx);
       await options.check('input[name="layer"][value="Ctrl"]');
@@ -366,6 +367,66 @@ const cases = [
       assert.strictEqual(await page.inputValue('#field'), 'hello', 'undo');
     },
   ],
+  [
+    '22 mail list: one-line subjects get the numbers, also after a mail was open',
+    async ({ page, url }) => {
+      await L.load(page, url('/mail.html'));
+      const want = Array.from({ length: 9 }, (_, i) => `mail${i}`);
+      for (const n of [2, 3, 6, 10]) assert.strictEqual((await L.press(page, n)).id, want[n - 2], `Alt+${n}`);
+      await page.evaluate(() => window.showMail(true));
+      await L.press(page, 2);
+      await page.evaluate(() => window.showMail(false));
+      for (const n of [2, 6]) assert.strictEqual((await L.press(page, n)).id, want[n - 2], `Alt+${n} back in the list`);
+    },
+  ],
+  [
+    '23 keyboard in a frame from another site: shortcuts reach the page, typing stays in the frame',
+    async ({ page, url }) => {
+      await L.load(page, url('/mail.html'));
+      const frame = page.frames().find((f) => f.url().endsWith('/panel.html'));
+      const intoFrame = async () => {
+        await frame.click('#blank');
+        await L.sleep(400);
+        await page.evaluate(() => {
+          window.__events.length = 0;
+        });
+      };
+      const picked = async () => (await L.events(page)).find((e) => e.type === 'click')?.id;
+      await intoFrame();
+      await page.keyboard.press('Alt+Digit3');
+      await L.sleep(500);
+      assert.strictEqual(await picked(), 'mail1', 'Alt+3 from the frame');
+
+      await intoFrame();
+      await page.keyboard.press('Alt+KeyF');
+      await L.sleep(400);
+      await page.keyboard.type('heidi', { delay: 60 });
+      await L.sleep(500);
+      assert.strictEqual(await picked(), 'mail7', 'the Lens opened from the frame');
+
+      await intoFrame();
+      await frame.click('#field');
+      await page.keyboard.type('ab 3');
+      assert.strictEqual(await frame.inputValue('#field'), 'ab 3', 'typing');
+      assert.strictEqual(await picked(), undefined, 'typing picked something');
+    },
+  ],
+  [
+    '24 a panel closed with the keyboard still in it: shortcuts still work',
+    async ({ page, url }) => {
+      await L.load(page, url('/mail.html'));
+      const frame = page.frames().find((f) => f.url().endsWith('/panel.html'));
+      await frame.click('#blank');
+      await L.sleep(400);
+      await page.evaluate(() => {
+        window.hidePanel();
+        window.__events.length = 0;
+      });
+      await page.keyboard.press('Alt+Digit4');
+      await L.sleep(500);
+      assert.strictEqual((await L.events(page)).find((e) => e.type === 'click')?.id, 'mail2');
+    },
+  ],
 ];
 
 (async () => {
@@ -373,10 +434,11 @@ const cases = [
   const { chromium } = L.loadPlaywright();
   const { server, base } = await L.startServer();
   const filter = process.argv[2];
+  const [shard, shards] = (process.env.SHARD || '0/1').split('/').map(Number);
   let failed = 0;
   const url = (p) => base + p;
-  for (const [name, fn] of cases) {
-    if (filter && !name.includes(filter)) continue;
+  for (const [i, [name, fn]] of cases.entries()) {
+    if ((filter && !name.includes(filter)) || i % shards !== shard) continue;
     let h;
     try {
       h = await L.launch(chromium);
@@ -386,11 +448,11 @@ const cases = [
       if (e instanceof Skip) console.log(`SKIP  ${name} (${e.message})`);
       else {
         failed++;
-        console.log(`FAIL  ${name}\n      ${String(e.message).split('\n')[0]}`);
+        console.log(`FAIL  ${name}\n      ${String(e.message).split('\n').slice(0, 8).join(' | ')}`);
       }
     } finally {
       if (h) await h.ctx.close().catch(() => {});
-      if (h) fs.rmSync(h.profile, { recursive: true, force: true });
+      if (h) fs.rmSync(h.profile, { recursive: true, force: true, maxRetries: 5 });
     }
   }
   server.close();

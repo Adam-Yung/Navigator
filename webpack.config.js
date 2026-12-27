@@ -4,6 +4,7 @@ const CopyPlugin = require('copy-webpack-plugin');
 const baseConfig = {
   entry: {
     content: './src/content/index.ts',
+    'frame-keys': './src/content/frame-keys.ts',
     background: './src/background/index.ts',
     options: './src/options/options.ts',
   },

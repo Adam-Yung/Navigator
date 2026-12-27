@@ -1,6 +1,7 @@
 import { buildComboString } from '../shared/keys';
 import type { Settings } from '../shared/types';
 import { getActiveMode, isIdle, type Mode } from './mode-manager';
+import { belongsToField, isEditableActive, isTypingCharacter } from './typing';
 
 type KeyCallback = (e: KeyboardEvent) => boolean;
 
@@ -71,34 +72,8 @@ export function registerKeyupHandler(handler: (e: KeyboardEvent) => void): () =>
   };
 }
 
-// Walks into open shadow roots so a field inside a web component counts.
-export function deepActiveElement(): Element | null {
-  let el: Element | null = document.activeElement;
-  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
-  return el;
-}
-
-export function isEditableActive(): boolean {
-  const el = deepActiveElement();
-  if (!el) return false;
-  const tag = el.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  if ((el as HTMLElement).isContentEditable) return true;
-  const role = el.getAttribute('role');
-  return role === 'textbox' || role === 'searchbox' || role === 'combobox';
-}
-
 export function isModalModeActive(): boolean {
   return !isIdle();
-}
-
-// Windows reports AltGr as Ctrl+Alt, so a typed character must not be read as the toggle combo.
-function isTypingCharacter(e: KeyboardEvent): boolean {
-  if (e.getModifierState?.('AltGraph')) return true;
-  if (!isEditableActive()) return false;
-  const plain = /^Key([A-Z])$/.exec(e.code);
-  const isSingleChar = e.key.length === 1;
-  return isSingleChar && (!plain || e.key.toLowerCase() !== plain[1].toLowerCase());
 }
 
 // The active mode owns its keys: otherwise always-on Alt handlers steal them (Alt+J scrolls instead of jumping to mark j).
@@ -126,17 +101,6 @@ function isSuppressedTyping(e: KeyboardEvent): boolean {
   if (Date.now() >= typingSuppressedUntil) return false;
   // Enter too: after finishing the word it would press the link or button just picked a second time.
   return (e.key.length === 1 || e.key === 'Enter') && !e.ctrlKey && !e.metaKey && !e.altKey;
-}
-
-// In a text field Alt shortcuts always work, but Ctrl is how text is edited: undo, paste, bold, select, delete a word.
-// Those stay with the field whatever they are bound to.
-const EDITING_KEYS = /^(Key[A-EH-LNU-Z]|Bracket(Left|Right)|Arrow\w+|Backspace|Delete|Home|End|Enter)$/;
-const EDITING_KEYS_WITH_SHIFT = /^(Key[BH-LUVXZ]|Bracket(Left|Right)|Arrow\w+|Backspace|Delete|Home|End|Enter)$/;
-
-function belongsToField(e: KeyboardEvent): boolean {
-  if (e.altKey) return false;
-  if (!e.ctrlKey || e.metaKey) return true;
-  return (e.shiftKey ? EDITING_KEYS_WITH_SHIFT : EDITING_KEYS).test(e.code);
 }
 
 function handleKeydown(e: KeyboardEvent): void {
@@ -167,6 +131,12 @@ function handleKeyup(e: KeyboardEvent): void {
   for (const handler of keyupHandlers) {
     handler(e);
   }
+}
+
+/** A key pressed while a frame inside the page had the keyboard, passed on by frame-keys.ts. */
+export function handleFrameKey(e: KeyboardEvent): void {
+  if (e.type === 'keyup') handleKeyup(e);
+  else handleKeydown(e);
 }
 
 function onWindowBlur(): void {

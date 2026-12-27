@@ -15,6 +15,9 @@ new headless via `channel: 'chromium'`, which does load extensions). Needs the P
 installed or downloaded, and fixtures are served from an ephemeral localhost port. Exit code is non-zero on any FAIL.
 Each case gets a fresh profile.
 
+With Google Chrome itself, which ignores `--load-extension`, set `CHROME=/path/to/Google Chrome` (a throwaway profile is used).
+`SHARD=0/4` … `3/4` runs a quarter of the cases, for running them side by side.
+
 ## Cases
 
 1. chatlist: no "More options" button gets a slot; Alt+2..9 reach chat rows; Alt+4 x3 hits the same row.
@@ -39,9 +42,15 @@ Each case gets a fresh profile.
 19. Ctrl layer chosen on the Options page: Ctrl+3 and Ctrl+F work, Alt+3 and Alt+F do nothing; back to Alt.
 20. Remapping: quick-pick moves to Ctrl, clashes and bare keys are refused, Backspace removes a shortcut, reset restores.
 21. Ctrl layer in a text field: select all, copy, paste and undo still work.
+22. Mail list (Gmail's shape): one-line subjects in `role="row"` get the numbers, also after a mail was open.
+23. Keyboard in a frame from another site: Alt+3 and the Lens act on the page, typing stays in the frame.
+24. A panel closed with the keyboard still in it: shortcuts still work.
 
 ## Known limitations
 
+- Playwright does not go through the operating system, so it cannot show how a browser reports a real key: Firefox on a Mac
+  calling Option AltGraph went unnoticed here. Press real keys there after touching `src/shared/keys.ts` or `typing.ts`.
+- Case 21 is skipped on a Mac, where copy, paste and undo are Cmd keys.
 - Case 7 only covers the US layout; Chromium cannot switch keyboard layouts, so the German/French Option+digit rule is untested.
 - Pins (Alt+Shift+digit), toasts and badge visuals are not covered. For the Lens: actions other than Open, Shift (keep open)
   and the per-site memory across browser restarts are not covered.

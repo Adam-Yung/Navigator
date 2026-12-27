@@ -9,6 +9,8 @@ export interface Traits {
   kind: Kind;
   region: Region;
   labelled: boolean;
+  // Inside an element with role="row": one line of a mail list or a grid.
+  inRow?: boolean;
   // Length of the visible text: long link text is a headline (a story, a result, a chat preview).
   textLength: number;
   // Resolved href for links, so several links to one place (title, favicon, URL line of one result) count once.
@@ -75,7 +77,14 @@ export function readTraits(el: HTMLElement): Traits {
   const textLength = (el.textContent || '').replace(/\s+/g, ' ').trim().length;
   const named = kind === 'link' && !!el.getAttribute('aria-label');
   const href = kind === 'link' ? (el as HTMLAnchorElement).href || el.getAttribute('href') : null;
-  return { kind, region: readRegion(el), labelled: textLength >= 2 || named, textLength, href: href || null };
+  return {
+    kind,
+    region: readRegion(el),
+    labelled: textLength >= 2 || named,
+    inRow: !!el.closest('[role="row"]'),
+    textLength,
+    href: href || null,
+  };
 }
 
 const isButtonish = (c: PickCandidate): boolean => c.traits.kind === 'button' || c.traits.kind === 'control';
@@ -89,11 +98,14 @@ function similarRow(a: Box, b: Box): boolean {
   );
 }
 
+// Gmail's subject links are one 20px line of a taller row, so a row the page marks as one may be that low.
+function rowShaped({ traits, box }: PickCandidate): boolean {
+  return traits.kind === 'link' && box.width >= 120 && box.height >= (traits.inRow ? 14 : 24) && box.height <= 160;
+}
+
 // A row is a wide link stacked in a column with at least two look-alikes: a chat, a mail, a channel.
 function findRows(cands: PickCandidate[]): Set<PickCandidate> {
-  const shaped = cands.filter(
-    (c) => c.traits.kind === 'link' && c.box.width >= 120 && c.box.height >= 24 && c.box.height <= 160,
-  );
+  const shaped = cands.filter(rowShaped);
   return new Set(shaped.filter((c) => shaped.filter((o) => similarRow(c.box, o.box)).length >= 3));
 }
 

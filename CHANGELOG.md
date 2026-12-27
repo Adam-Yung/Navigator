@@ -3,10 +3,15 @@
 All notable changes to the Navigator browser extension are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [v4.2.0 → v4.2.1] — December 27, 2026
 
 ### Fixed
 
+- **Firefox on a Mac: `Alt+1`–`0` showed the numbers but pressing one did nothing, on every site.** Firefox reports Option as AltGr there, and Navigator took the press for typing. The on/off shortcut had the same fault.
+- **Gmail: mails get the numbers.** They went to the tabs and side icons, because a mail's subject line was too low to count as a list row.
+- **Shortcuts work while a frame inside the page has the keyboard**, such as Gmail's Contacts or Calendar panel, and after such a panel is closed. Before, no shortcut did anything until you clicked the page.
+- Going from a mail back to the inbox gives the mails their numbers again. The toolbars, which are on both screens, used to keep them all.
+- Numbers remembered from before this version are given out afresh once. Pins stay.
 - A pick now clicks what a mouse would: controls that listen on an element inside them did nothing.
 - With the Lens, finishing a word and pressing `Enter` after it had already picked no longer presses the target a second time.
 

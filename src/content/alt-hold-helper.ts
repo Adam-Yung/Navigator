@@ -2,7 +2,7 @@ import { comboToDisplayKey, comboToFullDisplay, digitSlot } from '../shared/keys
 import { slotLabel } from '../shared/quick-pick-record';
 import type { Settings } from '../shared/types';
 import { showToast } from './indicator';
-import { deepActiveElement, registerKeyHandler, registerKeyupHandler } from './key-handler';
+import { registerKeyHandler, registerKeyupHandler } from './key-handler';
 import {
   activateSlot,
   computeQuickPick,
@@ -12,6 +12,7 @@ import {
   togglePin,
 } from './quick-pick';
 import { loadQuickPickStore, watchQuickPickStore } from './quick-pick-store';
+import { deepActiveElement, isLayerKey, isTextEntry, yieldsToTyping } from './typing';
 import { UI } from './ui-tokens';
 import { viewportSize } from './viewport';
 
@@ -27,7 +28,6 @@ let snapshot: QuickPickState | null = null;
 let unregisterDown: (() => void) | null = null;
 let unregisterUp: (() => void) | null = null;
 
-const IS_MAC = /mac/i.test((navigator as any).userAgentData?.platform ?? navigator.platform ?? '');
 const BADGE_SIZE = 20;
 
 export function initAltHoldHelper(initialSettings: Settings): void {
@@ -111,16 +111,11 @@ function createDOM(): void {
   document.documentElement.appendChild(host);
 }
 
-// The key to hold for the numbers and the bar.
-function isLayerKey(e: KeyboardEvent): boolean {
-  if (settings?.layer === 'Ctrl') return e.key === 'Control' || /^Control(Left|Right)$/.test(e.code);
-  return e.key === 'Alt' || /^Alt(Left|Right)$/.test(e.code);
-}
-
 // Ctrl+V in a text field never reaches the handlers (key-handler leaves it to the field), but it does mean Ctrl is
 // not being held for the numbers.
 function onOtherKey(e: KeyboardEvent): void {
-  if (settings?.layer === 'Ctrl' && !isLayerKey(e) && !/^Digit[0-9]$/.test(e.code)) cancelAltHoldTimer();
+  if (settings?.layer === 'Ctrl' && !isLayerKey(e, settings?.layer) && !/^Digit[0-9]$/.test(e.code))
+    cancelAltHoldTimer();
 }
 
 function quickPickKey(e: KeyboardEvent): { idx: number; pin: boolean } | null {
@@ -131,25 +126,8 @@ function quickPickKey(e: KeyboardEvent): { idx: number; pin: boolean } | null {
   return pin >= 0 ? { idx: pin, pin: true } : null;
 }
 
-// Narrower than key-handler's isEditableActive: a focused checkbox or button cannot receive typed characters.
-function isTextEntry(node: HTMLElement | null): boolean {
-  if (!node) return false;
-  if (node.isContentEditable || node.tagName === 'TEXTAREA') return true;
-  if (node.tagName !== 'INPUT') return ['textbox', 'searchbox', 'combobox'].includes(node.getAttribute('role') || '');
-  return !['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file'].includes(
-    (node as HTMLInputElement).type,
-  );
-}
-
-// On macOS layouts where Option+digit types an ASCII character ("[" "{" "|" "@" on German or French
-// layouts), that character is something the user is typing: leave it to the text field. US layouts give
-// "¡™£", which nobody types on purpose, so quick-pick keeps the key.
-export function yieldsToTyping(e: KeyboardEvent, editable: boolean, mac = IS_MAC): boolean {
-  return mac && editable && /^[\x21-\x7e]$/.test(e.key) && !/^[0-9]$/.test(e.key);
-}
-
 function handleKeydown(e: KeyboardEvent): boolean {
-  if (isLayerKey(e)) {
+  if (isLayerKey(e, settings?.layer)) {
     if (settings?.showAltHelper && !holdTimer && !visible) armHold(settings.altHelperDelay, true);
     return false;
   }
@@ -178,7 +156,7 @@ function handleQuickPickKey(idx: number, pin: boolean): void {
 }
 
 function handleKeyup(e: KeyboardEvent): void {
-  if (isLayerKey(e)) cancelAltHoldTimer();
+  if (isLayerKey(e, settings?.layer)) cancelAltHoldTimer();
 }
 
 function onFocusLost(): void {

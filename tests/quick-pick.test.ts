@@ -1,11 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { placeBadges, yieldsToTyping } from '../src/content/alt-hold-helper';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { placeBadges } from '../src/content/alt-hold-helper';
 import { elementKeys, rawElementKey } from '../src/content/element-key';
 import { type Kind, type PickCandidate, type Region, rankCandidates, readTraits } from '../src/content/element-scoring';
 import { assignSlots, emptySlots, type SlotKeys, slotKeysOf } from '../src/content/quick-pick-slots';
 import { hostsToPrune } from '../src/content/quick-pick-store';
+import { yieldsToTyping } from '../src/content/typing';
 import { digitSlot } from '../src/shared/keys';
-import { normalizeRecord } from '../src/shared/quick-pick-record';
+import { normalizeRecord, RANKING } from '../src/shared/quick-pick-record';
 
 const VP = 1280 * 800;
 
@@ -43,6 +44,22 @@ describe('rankCandidates', () => {
     const ranked = names(rankCandidates(chatList(), VP));
     expect(ranked.slice(0, 9)).toEqual(['search', 'row0', 'row1', 'row2', 'row3', 'row4', 'row5', 'row6', 'row7']);
     expect(ranked.some((n) => n?.startsWith('more'))).toBe(false);
+  });
+
+  it('gives mail subjects the numbers, not the tabs and side icons around them (Gmail shape)', () => {
+    const tabs = Array.from({ length: 8 }, (_, i) => cand(`tab${i}`, 'tab', [1184, 60 + i * 56, 56, 56], i, 'aside'));
+    const mails = Array.from({ length: 12 }, (_, i) =>
+      // 212px wide: a side panel is open next to the list.
+      cand(`mail${i}`, 'link', [532, 176 + i * 36, 212, 20], 20 + i, 'main'),
+    );
+    for (const mail of mails) mail.traits.inRow = true;
+    expect(names(rankCandidates([...tabs, ...mails], VP)).slice(0, 10)).toEqual(names(mails.slice(0, 10)));
+  });
+
+  it('does not take a stack of short one-line links for rows', () => {
+    const tab = cand('tab', 'tab', [100, 10, 80, 30], 0);
+    const links = Array.from({ length: 5 }, (_, i) => cand(`l${i}`, 'link', [100, 200 + i * 24, 200, 20], 1 + i));
+    expect(names(rankCandidates([...links, tab], VP))[0]).toBe('tab');
   });
 
   it('does not let header buttons crowd out main-content links', () => {
@@ -191,6 +208,12 @@ describe('assignSlots', () => {
     expect(keysOf(run(other, first))).toEqual(other);
   });
 
+  it('renumbers when only toolbars stay and better targets come in (from a mail back to the inbox)', () => {
+    const bars = ['s', 'i1', 'i2', 'i3', 'i4', 'i5', 'h1', 'h2', 'h3', 'h4'];
+    const inbox = ['s', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', ...bars.slice(1)];
+    expect(keysOf(run(inbox, slotKeysOf(run(bars))))).toEqual(inbox.slice(0, 10));
+  });
+
   it('never remembers or reuses a look-alike key, so a scroll cannot move a number to the other look-alike', () => {
     const ranked = [
       { key: 's', item: 's' },
@@ -233,12 +256,22 @@ describe('hostsToPrune', () => {
 
 describe('normalizeRecord', () => {
   it('coerces junk and short arrays into 10 slots', () => {
-    const r = normalizeRecord({ slots: ['a', 3], pins: [{ key: 'k', label: 'Search' }, { nope: 1 }] });
+    const r = normalizeRecord({
+      ranking: RANKING,
+      slots: ['a', 3],
+      pins: [{ key: 'k', label: 'Search' }, { nope: 1 }],
+    });
     expect(r.slots).toHaveLength(10);
     expect(r.slots.slice(0, 2)).toEqual(['a', null]);
     expect(r.pins[0]).toEqual({ key: 'k', label: 'Search' });
     expect(r.pins[1]).toBeNull();
     expect(normalizeRecord('garbage').pins).toHaveLength(10);
+  });
+
+  it('forgets numbers given out by an older ranking, and keeps the pins', () => {
+    const r = normalizeRecord({ slots: ['a'], pins: [{ key: 'k', label: 'Search' }], t: 5 });
+    expect(r.slots[0]).toBeNull();
+    expect(r.pins[0]?.key).toBe('k');
   });
 });
 
@@ -246,6 +279,19 @@ const key = (init: Partial<KeyboardEvent>) =>
   ({ altKey: true, ctrlKey: false, metaKey: false, ...init }) as KeyboardEvent;
 
 describe('quick-pick keys', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const altGraph = { code: 'Digit3', key: '£', getModifierState: (k: string) => k === 'AltGraph' };
+
+  it('takes Option+digit in Firefox on a Mac, which reports Option as AltGraph', () => {
+    vi.stubGlobal('navigator', { platform: 'MacIntel' });
+    expect(digitSlot(key(altGraph), 'Alt+Digits')).toBe(2);
+  });
+
+  it('leaves AltGr+digit to typing everywhere else', () => {
+    vi.stubGlobal('navigator', { platform: 'Win32' });
+    expect(digitSlot(key(altGraph), 'Alt+Digits')).toBe(-1);
+  });
+
   it('maps Alt+1..9 and Alt+0 by physical key, ignoring AltGr and Meta', () => {
     expect(digitSlot(key({ code: 'Digit1', key: '¡' }), 'Alt+Digits')).toBe(0);
     expect(digitSlot(key({ code: 'Digit0', key: 'º' }), 'Alt+Digits')).toBe(9);

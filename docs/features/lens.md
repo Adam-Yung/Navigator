@@ -1,6 +1,6 @@
 # Lens (Alt+F)
 
-> Verified: 2026-12-27 00:33 · Sources: `src/content/lens/index.ts`, `src/content/lens/match.ts`, `src/content/lens/labels.ts`, `src/content/lens/names.ts`, `src/content/lens/targets.ts`, `src/content/lens/memory.ts`, `src/content/lens/view.ts`, `src/content/activate.ts`, `src/content/key-handler.ts`
+> Verified: 2026-12-27 01:59 · Sources: `src/content/lens/index.ts`, `src/content/lens/match.ts`, `src/content/lens/labels.ts`, `src/content/lens/names.ts`, `src/content/lens/targets.ts`, `src/content/lens/memory.ts`, `src/content/lens/view.ts`, `src/content/activate.ts`, `src/content/key-handler.ts`
 
 The user-facing behavior is described in README.md (Lens section). Why it works this way is recorded in
 `docs/decisions/lens.md`. This page explains how it is built.

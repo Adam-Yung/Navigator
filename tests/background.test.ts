@@ -3,12 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 describe('background: get-tabs', () => {
   let onMessage: (message: any, sender: any, sendResponse: (r: any) => void) => boolean;
   const query = vi.fn();
+  const sendMessage = vi.fn();
 
   beforeEach(async () => {
     vi.resetModules();
     const event = () => ({ addListener: vi.fn() });
     const runtime = { onInstalled: event(), onMessage: event(), openOptionsPage: vi.fn() };
-    (globalThis as any).chrome = { runtime, tabs: { query }, storage: {}, action: { onClicked: event() } };
+    (globalThis as any).chrome = { runtime, tabs: { query, sendMessage }, storage: {}, action: { onClicked: event() } };
     await import('../src/background/index');
     onMessage = runtime.onMessage.addListener.mock.calls[0][0];
   });
@@ -33,5 +34,13 @@ describe('background: get-tabs', () => {
   it('answers with an empty list when the query fails', async () => {
     query.mockRejectedValue(new Error('no window'));
     expect(await ask()).toEqual({ tabs: [] });
+  });
+
+  it("passes a frame's key to the page around it, and nowhere else", async () => {
+    sendMessage.mockResolvedValue({ enabled: true });
+    const message = { type: 'frame-key', key: { type: 'focus' } };
+    const reply = await new Promise((resolve) => onMessage(message, { tab: { id: 7 }, frameId: 3 }, resolve));
+    expect(reply).toEqual({ enabled: true });
+    expect(sendMessage).toHaveBeenCalledWith(7, message, { frameId: 0 });
   });
 });
